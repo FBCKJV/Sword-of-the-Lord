@@ -1,0 +1,8 @@
+{
+  "name": "sotl-3d-tools",
+  "private": true,
+  "type": "module",
+  "description": "Offline tool that sculpts the demon models. The game itself needs no build step.",
+  "scripts": { "sculpt": "node build-models.mjs" },
+  "dependencies": { "meshoptimizer": "^1.0.0" }
+}
