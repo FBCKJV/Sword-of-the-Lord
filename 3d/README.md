@@ -2,7 +2,7 @@
 
 First-person dungeon crawler built on the 2D game's verses, demons, difficulty
 settings, sound, music and Verse Book. This is the site's main page (`/index.html`);
-there is no build step. The original 2D game is kept at `/classic.html`.
+there is no build step. The original 2D game is in the git history.
 **Bump `VERSION` in `/sw.js` on every deploy** or players keep the old files.
 
 How it plays: follow the fish to an open Bible, read the verse, then face the
