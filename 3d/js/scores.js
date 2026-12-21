@@ -1,10 +1,16 @@
-// Top scores. Paste the web-app config of this game's OWN Firebase project here
-// (not one shared with another app: a project has a single set of rules, so two
+// Top scores. This is the web-app config of the game's OWN Firebase project
+// (never one shared with another app: a project has a single set of rules, so two
 // apps overwrite each other's). Rules to use are in ../firestore.rules.
 // While apiKey is empty, or if Firebase is unreachable, scores stay on the device.
 const firebaseConfig = {
-  apiKey: '', authDomain: '', projectId: '', storageBucket: '', messagingSenderId: '', appId: ''
+  apiKey: 'AIzaSyCvix1cQaWTAoUoOs372Ky_rYVQMZ1nFjA',
+  authDomain: 'sword-of-the-lord.firebaseapp.com',
+  projectId: 'sword-of-the-lord',
+  storageBucket: 'sword-of-the-lord.firebasestorage.app',
+  messagingSenderId: '130104201029',
+  appId: '1:130104201029:web:ad39ba40f4b16b5864782c'
 };
+const DATABASE = 'default'; // this project's database is literally named "default", not Firebase's usual "(default)"
 const BOARDS = { easy:'sword_of_the_lord_3d_scores_easy', standard:'sword_of_the_lord_3d_scores_standard', valiant:'sword_of_the_lord_3d_scores_valiant' };
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/', TOP = 10;
 const key = d => 'sotl3d_board_'+d;
@@ -13,7 +19,7 @@ const saveLocal = (d,e) => { try { localStorage.setItem(key(d), JSON.stringify([
 const limit = (p,ms=8000) => Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timed out')),ms))]);
 
 let fb;
-const connect = () => !firebaseConfig.apiKey ? Promise.reject(new Error('no Firebase project set')) : fb ??= (async()=>{ const [a,f]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-firestore.js')]); return { f, db:f.getFirestore(a.initializeApp(firebaseConfig)) }; })().catch(e=>{ fb=undefined; throw e; });
+const connect = () => !firebaseConfig.apiKey ? Promise.reject(new Error('no Firebase project set')) : fb ??= (async()=>{ const [a,f]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-firestore.js')]); return { f, db:f.getFirestore(a.initializeApp(firebaseConfig),DATABASE) }; })().catch(e=>{ fb=undefined; throw e; });
 
 // -> { list:[{initials,score}], shared:boolean }
 export async function topScores(d){
