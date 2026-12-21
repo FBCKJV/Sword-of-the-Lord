@@ -1,8 +1,9 @@
 # Sword of the Lord 3D
 
 First-person dungeon crawler built on the 2D game's verses, demons, difficulty
-settings, sound, music and Verse Book. Open `3d/` from any web server; there is
-no build step. The 2D game is untouched.
+settings, sound, music and Verse Book. This is the site's main page (`/index.html`);
+there is no build step. The original 2D game is kept at `/classic.html`.
+**Bump `VERSION` in `/sw.js` on every deploy** or players keep the old files.
 
 How it plays: follow the fish to an open Bible, read the verse, then face the
 demon it belongs to and strike its words in order. Right words drive him back;
@@ -21,6 +22,7 @@ Three depths, ending at Satan's throne.
 | `js/marks.js` | The fish and cross trail |
 | `js/dungeon.js`, `js/textures.js` | Stone, torches, gates, throne room |
 | `js/creature.js` | Demon materials and animation |
+| `js/scores.js` | Top scores (Firebase) |
 | `js/game.js` | Player, menus, scoring, game flow |
 | `tools/build-models.mjs` | The demon sculptures (`npm install && npm run sculpt`) |
 
@@ -29,4 +31,4 @@ animates if its bones use the same names (`root spine chest neck head jaw`,
 `armL foreL handL legL shinL footL` and the `R` versions), are unrotated at rest,
 and it stands about 1.9 m tall facing +Z.
 
-`?test` in the address exposes `window.__t` for automated play-testing.
+On localhost, `?test` in the address exposes `window.__t` for automated play-testing.

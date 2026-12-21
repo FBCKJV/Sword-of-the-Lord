@@ -1,10 +1,11 @@
 import * as THREE from '../vendor/three.js';
 import { DEMONS } from '../../js/data/demons.js';
 import { DIFFICULTIES, getDifficulty } from '../../js/data/difficulty.js';
-import { VICTORY_VERSE } from '../../js/data/verses.js';
+import { VICTORY_VERSE, VERSE_TIERS, BOSS_LADDER } from '../../js/data/verses.js';
 import * as sfx from '../../js/ui/sound.js';
 import { playMenuTheme, playBattleTheme, playBossTheme, setMusicEnabled } from '../../js/ui/music.js';
-import { recordVersePlay } from '../../js/ui/mastery.js';
+import { recordVersePlay, isMastered, getVerseStats } from '../../js/ui/mastery.js';
+import { topScores, submit, qualifies } from './scores.js';
 import { state as audio } from './audio-state.js';
 import { DEPTHS, versesFor, allRefs } from './levels.js';
 import { Dungeon, LightPool, CELL } from './dungeon.js';
@@ -54,7 +55,7 @@ function panel(html,binds={},cls=''){ const p=$('panel'); p.className=cls; $('ba
 const closePanel=()=>{ $('panel').classList.remove('show'); $('panel').innerHTML=''; };
 const hearts=()=>{ $('shields').innerHTML=Array.from({length:G.max},(_,i)=>`<i class="${i<G.shields?'':'lost'}"></i>`).join(''); $('score').textContent=Math.round(G.score); };
 const hud=v=>$('hud').classList.toggle('off',!v), later=(f,ms)=>{ const e=G.epoch; setTimeout(()=>{ if(e===G.epoch) f(); },ms); };
-G.epoch=0;
+G.epoch=0; let fresh=false;
 
 // --- world
 let D=null, marks=null, foes=[], P=new THREE.Vector3(), yaw=0, pitch=0, bob=0, shake=0, hurt=0, swing=9, swingDir=1, drawn=0, draw_=0, glow=0, clock=0;
@@ -75,7 +76,7 @@ function objective(){ let g=null,t=''; for(const f of foes){ if(f.dead) continue
 function read(L){ dropStick(); L.read=true; sfx.playSelah(); const f=foes[ 'abc'.indexOf(L.k) ]; f.known=true; G.mode='panel'; panel(`<small>Hide it in thine heart. The ${f.key==='satan'?'enemy':esc(f.name)} will be driven back by these words.</small><div class="scroll">${f.verses.map(v=>`<b>${esc(v.ref)}</b><p class="verse">${esc(v.text)}</p>`).join('')}</div><button>I have it</button>`,{button(){ closePanel(); G.mode='walk'; objective(); }}); }
 
 // --- duel
-function begin(f){ G.mode='duel'; dropStick(); const dx=f.g.position.x-P.x,dz=f.g.position.z-P.z; f.dist=Math.max(3.2,Math.hypot(dx,dz)); f.dir=Math.atan2(dx,dz); if(f.key==='satan'){ f.c.want.sit=0; } $('goal').textContent=''; $('foe').classList.remove('off'); $('foeName').textContent=f.name; $('flee').classList.remove('off'); $('strip').classList.remove('off'); (f.key==='satan'?playBossTheme:playBattleTheme)(); sfx.playDemonCast();
+function begin(f){ G.mode='duel'; G.mark={score:G.score,lamp:G.lamp}; /* an unfinished fight earns nothing */ dropStick(); const dx=f.g.position.x-P.x,dz=f.g.position.z-P.z; f.dist=Math.max(3.2,Math.hypot(dx,dz)); f.dir=Math.atan2(dx,dz); if(f.key==='satan'){ f.c.want.sit=0; } $('goal').textContent=''; $('foe').classList.remove('off'); $('foeName').textContent=f.name; $('flee').classList.remove('off'); $('strip').classList.remove('off'); (f.key==='satan'?playBossTheme:playBattleTheme)(); sfx.playDemonCast();
   const total=f.verses.reduce((s,v)=>s+v.text.split(' ').length,0); let done=0; const diff=getDifficulty(G.diff); banner(f.name,WAYS[f.key][1]+(f.known?'':'. His scroll is unread: half again the reward'),60000); $('draw').classList.remove('off'); const bar=()=>$('foeBar').style.width=100*(1-done/total)+'%'; bar();
   G.duel=new Duel({cam,demon:f,verses:f.verses,tier:f.tier,diff,known:f.known,hud:{
     verse(v,w,i){ $('ref').textContent=v.ref; $('words').innerHTML=w.map((x,j)=>j<i?(j===i-1?`<em>${esc(x)}</em>`:esc(x)):`<s>${'_'.repeat(Math.max(2,Math.min(6,x.length)))}</s>`).join(' '); },
@@ -91,10 +92,10 @@ const swingNow=()=>{ swing=0; swingDir*=-1; };
 function drawSword(){ if(G.mode!=='duel'||G.duel.drawn) return; sfx.unlockAudio(); G.duel.draw(); $('draw').classList.add('off'); drawn=1; glow=1; sfx.playBossVictory(); banner('The sword of the LORD','Judges 7:20',1100); if(!calm) $('flash').animate([{opacity:.75},{opacity:0}],{duration:700}); }
 $('draw').onclick=drawSword;
 function endDuel(f){ drawn=0; G.duel?.dispose(); G.duel=null; for(const e of ['foe','flee','strip']) $(e).classList.add('off'); $('combo').textContent=''; if(f.key==='satan') return victory(); G.mode='walk'; playBattleTheme(); f.g.visible=false; objective(); }
-function hit(t){ if(G.mode!=='duel') return; G.shields--; try{ navigator.vibrate?.(60); }catch{} hurt=1; shake=1; say(t); sfx.playWrongHit(); hearts(); if(G.shields<=0){ G.mode='fallen'; G.falls++; G.duel.dropAll(); G.duel.lock=99; G.duel.wait=0; sfx.playGameOver(); later(fallen,1100); } }
-function fallen(){ hud(false); panel(`<h2>Thou art fallen</h2><p class="verse">For a just man falleth seven times, and riseth up again.</p><small>Proverbs 24:16. Every demon already cast down stays down.</small><button>Rise again</button>`,{button(){ closePanel(); revive(); }}); }
+function hit(t){ if(G.mode!=='duel') return; G.shields--; try{ navigator.vibrate?.(60); }catch{} hurt=1; shake=1; say(t); sfx.playWrongHit(); hearts(); if(G.shields<=0){ G.mode='fallen'; G.falls++; Object.assign(G,G.mark); G.score=Math.max(0,G.score-100); G.duel.dropAll(); G.duel.lock=99; G.duel.wait=0; sfx.playGameOver(); later(fallen,1100); } }
+function fallen(){ hud(false); panel(`<h2>Thou art fallen</h2><p class="verse">For a just man falleth seven times, and riseth up again.</p><small>Proverbs 24:16. It costs 100 points, but every demon already cast down stays down.</small><button>Rise again</button>`,{button(){ closePanel(); revive(); }}); }
 function revive(){ const f=foes; f.forEach(x=>{ if(!x.dead){ x.c.want.laugh=0; } }); enter(G.depth,{keep:true}); }
-$('flee').onclick=()=>{ if(G.mode!=='duel'||G.duel.over) return; const s=G.shields; enter(G.depth,{keep:true}); G.shields=s; hearts(); };
+$('flee').onclick=()=>{ if(G.mode!=='duel'||G.duel.over) return; const s=G.shields; Object.assign(G,G.mark); enter(G.depth,{keep:true}); G.shields=s; hearts(); };
 
 // --- the sealed gate
 function gate(){ G.mode='panel'; const v=G.recited[Math.floor(Math.random()*G.recited.length)], all=allRefs().filter(r=>r!==v.ref), o=[v.ref]; while(o.length<4){ const r=all[Math.floor(Math.random()*all.length)]; if(!o.includes(r)) o.push(r); } o.sort(()=>Math.random()-.5);
@@ -102,14 +103,21 @@ function gate(){ G.mode='panel'; const v=G.recited[Math.floor(Math.random()*G.re
 
 function descend(){ G.mode='fade'; $('fade').style.opacity=1; later(()=>enter(G.depth+1),900); }
 function victory(){ G.mode='panel'; hud(false); sfx.playBossVictory(); playMenuTheme(); G.wins++; store.set('wins',G.wins); const best=Math.round(Math.max(G.best,G.score)); const rec=G.score>G.best; G.best=best; store.set('best',best); store.set('run',null);
-  panel(`<h2>The dungeon is cast down</h2><p class="verse">${esc(VICTORY_VERSE.text)}</p><small>${esc(VICTORY_VERSE.ref)}</small><p>Score <b>${Math.round(G.score)}</b>${rec?', a new best':`. Best ${best}`}. ${G.words} words struck, ${G.falls} fall${G.falls===1?'':'s'}.</p><button>Return</button>`,{button:title}); }
+  panel(`<h2>The dungeon is cast down</h2><p class="verse">${esc(VICTORY_VERSE.text)}</p><small>${esc(VICTORY_VERSE.ref)}</small><p>Score <b>${Math.round(G.score)}</b>${rec?', a new best':`. Best ${best}`}. ${G.words} words struck, ${G.falls} fall${G.falls===1?'':'s'}.</p><form id="slot"></form><button id="ret">Return</button>`,{'#ret':title});
+  const score=Math.round(G.score),d=G.diff,slot=$('slot'); topScores(d).then(({list})=>{ if(!slot.isConnected||!qualifies(score,list)) return; slot.innerHTML='<label for="ini">A top score! Enter thy initials</label><div class="row"><input id="ini" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Record it</button></div>';
+    slot.onsubmit=async e=>{ e.preventDefault(); const v=$('ini').value.trim(); if(!v) return $('ini').focus(); slot.querySelector('button').disabled=true; await submit(v,score,d); if(slot.isConnected) board(d); }; }); }
+
+// --- top scores and the verse book
+async function board(d=G.diff){ const draw=(body)=>panel(`<h2>Top scores</h2><div class="row">${Object.values(DIFFICULTIES).map(x=>`<button class="q d ${x.key===d?'on':''}" data-k="${x.key}">${x.label}</button>`).join('')}</div>${body}<button id="back">Back</button>`,{'.d'(b){ board(b.dataset.k); },'#back':title}); const id=board.id=(board.id||0)+1; draw('<p>Reading the scroll…</p>'); const {list,shared}=await topScores(d); if(id!==board.id||!$('back')) return;
+  draw((list.length?`<ol class="board">${list.map(e=>`<li><b>${esc(e.initials)}</b><span>${esc(Number(e.score).toLocaleString())}</span></li>`).join('')}</ol>`:'<p>No one has finished the course yet. Be the first.</p>')+(shared?'':'<small>Showing scores from this device only.</small>')); }
+function book(){ const all=[...Object.values(VERSE_TIERS).flat(),...BOSS_LADDER]; panel(`<h2>Verse Book</h2><small>${all.filter(v=>isMastered(v.ref)).length} of ${all.length} mastered. Recite a verse perfectly without reading its scroll to master it.</small><div class="scroll book">${all.map(v=>{ const s=getVerseStats(v.ref); return `<b>${esc(v.ref)}</b><i>${isMastered(v.ref)?'Mastered':s?`Recited ${s.plays}`:''}</i><p>${esc(v.text)}</p>`; }).join('')}</div><button id="back">Back</button>`,{'#back':title}); }
 
 // --- menus
-function title(){ G.epoch++; G.mode='title'; hud(false); G.duel?.dispose(); G.duel=null; const run=store.get('run',null); playMenuTheme();
+function title(){ if(fresh) return location.reload(); board.id=(board.id||0)+1; G.epoch++; G.mode='title'; hud(false); G.duel?.dispose(); G.duel=null; const run=store.get('run',null); playMenuTheme();
   if(!D||G.depth!==0||foes.some(f=>f.dead)||G.scenic!==1){ enter(0); G.epoch++; G.mode='title'; hud(false); $('banner').style.opacity=0; playMenuTheme(); if(run) store.set('run',run); else store.set('run',null); }
   const f=foes[0]; P.set(f.home.x-3.5,0,f.home.z); f.g.rotation.y=-Math.PI/2; yaw=-Math.PI/2; pitch=-.10; G.scenic=0; f.c.want.laugh=1;
   const go=(r)=>{ sfx.unlockAudio(); closePanel(); $('fade').style.opacity=1; G.mode='fade'; f.c.want.laugh=0; later(()=>{ G.used.clear(); if(r){ Object.assign(G,{score:r.score,diff:r.diff,falls:r.falls,words:r.words,lamp:r.lamp||0}); } else Object.assign(G,{score:0,falls:0,words:0,lamp:0}); G.max={easy:5,standard:4,valiant:3}[G.diff]; enter(r?r.depth:0); if(!r) later(()=>say(touch?'One thumb: slide up to walk, sideways to turn':'WASD to walk, drag or arrows to look',4200),3300); },700); };
-  panel(`<div><h1>Sword of the Lord</h1></div><p>Read the verse. Follow the fish. Strike the words in order, and the devils give ground.</p><div class="row">${Object.values(DIFFICULTIES).map(d=>`<button class="q d ${d.key===G.diff?'on':''}" data-k="${d.key}">${d.label}</button>`).join('')}</div>${run?`<button id="cont">Continue: ${esc(DEPTHS[run.depth].name)}</button>`:''}<button id="go" ${run?'class="q"':''}>${run?'Begin anew':'Draw the sword'}</button><div class="row">${toggles()}</div>${G.best?`<small>Best score ${G.best}</small>`:''}`,{ '.d'(b){ G.diff=b.dataset.k; store.set('diff',G.diff); $('panel').querySelectorAll('.d').forEach(x=>x.classList.toggle('on',x===b)); }, '#go'(){ go(null); }, '#cont'(){ go(run); }, ...togBinds },'title'); $('fade').style.opacity=0; }
+  panel(`<div><h1>Sword of the Lord</h1></div><p>Read the verse. Follow the fish. Strike the words in order, and the devils give ground.</p><div class="row">${Object.values(DIFFICULTIES).map(d=>`<button class="q d ${d.key===G.diff?'on':''}" data-k="${d.key}">${d.label}</button>`).join('')}</div>${run?`<button id="cont">Continue: ${esc(DEPTHS[run.depth].name)}</button>`:''}<button id="go" ${run?'class="q"':''}>${run?'Begin anew':'Draw the sword'}</button><div class="row"><button class="q" id="top">Top scores</button><button class="q" id="book">Verse Book</button></div><div class="row">${toggles()}</div>${G.best?`<small>Best score ${G.best}</small>`:''}`,{ '.d'(b){ G.diff=b.dataset.k; store.set('diff',G.diff); $('panel').querySelectorAll('.d').forEach(x=>x.classList.toggle('on',x===b)); }, '#go'(){ go(null); }, '#cont'(){ go(run); }, '#top'(){ board(); }, '#book':book, ...togBinds },'title'); $('fade').style.opacity=0; }
 const toggles=()=>`<button class="q tg" data-k="music">Music ${audio.musicEnabled?'on':'off'}</button><button class="q tg" data-k="sound">Sound ${audio.soundEnabled?'on':'off'}</button>`;
 const togBinds={ '.tg'(b){ sfx.unlockAudio(); const k=b.dataset.k,f=k+'Enabled',v=!audio[f]; audio[f]=v; store.set(k,v); if(k==='music') setMusicEnabled(v); b.textContent=(k==='music'?'Music ':'Sound ')+(v?'on':'off'); } };
 function pause(){ if(!['walk','duel'].includes(G.mode)) return; const was=G.mode; G.prev=was; G.mode='pause'; panel(`<h2>Selah</h2><small>${touch?'One thumb anywhere: slide up to walk, sideways to turn. In a fight, tap the words, and tap what the demon throws.':'W A S D to walk. Drag, or the arrow keys, to look. Click a word or press its number to strike. Click a dart or press Space to quench it.'}</small><button id="r">Resume</button><div class="row">${toggles()}<button class="q" id="t">Leave the dungeon</button></div>`,{'#r'(){ closePanel(); G.mode=was; },'#t'(){ closePanel(); title(); },...togBinds}); }
@@ -117,7 +125,7 @@ $('pause').onclick=pause; document.addEventListener('visibilitychange',()=>{ if(
 
 // --- input
 const keys={}, ptr={}, ray=new THREE.Raycaster(); let stick=null;
-addEventListener('keydown',e=>{ if(e.target.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' ')) return; keys[e.code]=true; if(e.code==='Escape'||e.code==='KeyP') G.mode==='pause'?$('r')?.click():pause(); if(G.mode==='duel'){ if(!G.duel.drawn){ if(e.code==='Space'||e.code==='Enter') drawSword(); } else if(/^[1-5]$/.test(e.key)) G.duel.key(+e.key); else if(e.code==='Space') G.duel.parry(); } if(e.code.startsWith('Arrow')||e.code==='Space') e.preventDefault(); });
+addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return; if(e.target.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' ')) return; keys[e.code]=true; if(e.code==='Escape'||e.code==='KeyP') G.mode==='pause'?$('r')?.click():pause(); if(G.mode==='duel'){ if(!G.duel.drawn){ if(e.code==='Space'||e.code==='Enter') drawSword(); } else if(/^[1-5]$/.test(e.key)) G.duel.key(+e.key); else if(e.code==='Space') G.duel.parry(); } if(e.code.startsWith('Arrow')||e.code==='Space') e.preventDefault(); });
 addEventListener('keyup',e=>keys[e.code]=false); addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; });
 const V=$('view'), SR=54;
 function dropStick(){ stick=null; for(const k in ptr) delete ptr[k]; $('stick').style.display='none'; }
@@ -157,7 +165,10 @@ let last=0; function loop(t){ requestAnimationFrame(loop); const raw=(t-last)/10
   if(++frames>90){ slow=raw>.027?slow+1:Math.max(0,slow-2); if(slow>45){ slow=0; frames=0; if(quality.ratio>.95){ quality.ratio=Math.max(.9,quality.ratio*.8); } else if(quality.bloom) quality.bloom=false; else return; resize(); } } }
 
 panel('<h1>Sword of the Lord</h1><div id="bar"><i></i></div>'); 
-try { await Promise.all([ loadModels([...DEPTHS.flatMap(d=>d.demons),'arm'],'./models/',k=>{ const b=$('bar'); if(b) b.firstChild.style.width=k*100+'%'; }), Promise.race([document.fonts.load('800 60px Cinzel'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}) ]);
+try { await Promise.all([ loadModels([...DEPTHS.flatMap(d=>d.demons),'arm'],new URL('../models/',import.meta.url).href,k=>{ const b=$('bar'); if(b) b.firstChild.style.width=k*100+'%'; }), Promise.race([document.fonts.load('800 60px Cinzel'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}) ]);
   buildArm(); resize(); title(); requestAnimationFrame(t=>{ last=t; loop(t); });
 } catch(err){ console.error(err); panel(`<h2>The dungeon would not open</h2><p>${esc(err.message)}</p><button>Try again</button>`,{button:()=>location.reload()}); }
-if(new URLSearchParams(location.search).has('test')) window.__t={G,armVisible:()=>arm.visible,drawSword,step,draw,get foes(){return foes},get D(){return D},P,begin,enter,cam,closePanel,setYaw:(y,p=0)=>{yaw=y;pitch=p},stop(){ G.mode='pause'; },gate,read};
+// Installed copies: fetch updates in the background, switch over only at the title screen.
+if('serviceWorker' in navigator && !location.hostname.endsWith('claudeusercontent.com')){ const had=!!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!had) return; fresh=true; if(G.mode==='title'&&!$('back')) location.reload(); });
+  navigator.serviceWorker.register('./sw.js').then(r=>{ const check=()=>r.update().catch(()=>{}); check(); /* register() alone keeps an old worker */ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); }); }).catch(e=>console.warn('[update]',e.message)); }
+if(location.hostname==='localhost'&&new URLSearchParams(location.search).has('test')) window.__t={G,victory,board,armVisible:()=>arm.visible,drawSword,step,draw,get foes(){return foes},get D(){return D},P,begin,enter,cam,closePanel,setYaw:(y,p=0)=>{yaw=y;pitch=p},stop(){ G.mode='pause'; },gate,read};

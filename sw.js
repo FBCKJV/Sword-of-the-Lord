@@ -2,69 +2,53 @@
 // fetch fresh files instead of serving the previous cache. Same pattern as
 // the Hymns app: one version string, cache name derived from it, old caches
 // swept on activate.
-const VERSION = 'v12';
+const VERSION = 'v13';
 const CACHE_NAME = `sword-of-the-lord-${VERSION}`;
 
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css',
-  './js/main.js',
+  './3d/css/style.css',
+  './3d/js/audio-state.js',
+  './3d/js/creature.js',
+  './3d/js/duel.js',
+  './3d/js/dungeon.js',
+  './3d/js/game.js',
+  './3d/js/levels.js',
+  './3d/js/marks.js',
+  './3d/js/scores.js',
+  './3d/js/textures.js',
+  './3d/models/arm.glb',
+  './3d/models/bladefiend.glb',
+  './3d/models/boneguard.glb',
+  './3d/models/flameimp.glb',
+  './3d/models/hellhound.glb',
+  './3d/models/satan.glb',
+  './3d/models/shadowdervish.glb',
+  './3d/models/wraith.glb',
+  './3d/vendor/three.js',
   './js/core/audio-context.js',
-  './js/core/dom.js',
-  './js/core/draw.js',
-  './js/core/fx.js',
-  './js/core/input.js',
-  './js/core/loop.js',
-  './js/core/round-plan.js',
-  './js/core/spawn.js',
-  './js/core/state.js',
-  './js/core/update.js',
   './js/data/demons.js',
   './js/data/difficulty.js',
-  './js/data/images.js',
   './js/data/verses.js',
-  './js/firebase/config.js',
-  './js/firebase/leaderboard.js',
-  './js/ui/badges.js',
   './js/ui/mastery.js',
   './js/ui/music.js',
-  './js/ui/screens.js',
-  './js/ui/settings.js',
   './js/ui/sound.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
-  './assets/icons/icon-maskable-512.png',
   './assets/icons/apple-touch-icon.png',
-  './assets/icons/favicon.ico',
-  './assets/backgrounds/study.jpg',
-  './assets/backgrounds/splash.jpg',
-  './assets/demons/flameimp_laughing.jpg', './assets/demons/flameimp_struck.jpg',
-  './assets/demons/hellhound_laughing.jpg', './assets/demons/hellhound_struck.jpg',
-  './assets/demons/wraith_laughing.jpg', './assets/demons/wraith_struck.jpg',
-  './assets/demons/boneguard_laughing.jpg', './assets/demons/boneguard_struck.jpg',
-  './assets/demons/bladefiend_laughing.jpg', './assets/demons/bladefiend_struck.jpg',
-  './assets/demons/shadowdervish_laughing.jpg', './assets/demons/shadowdervish_struck.jpg',
-  './assets/demons/satan_laughing.jpg', './assets/demons/satan_struck.jpg',
-  './assets/badges/first-strike.svg',
-  './assets/badges/verse-keeper.svg',
-  './assets/badges/giant-slayer.svg',
-  './assets/badges/full-armor.svg',
-  './assets/badges/watchman.svg',
-  './assets/badges/sword-master.svg',
-  './assets/badges/overcomer.svg',
-  './assets/badges/steadfast.svg',
-  './assets/badges/scribe.svg',
-  './assets/badges/hidden-word.svg',
-  './assets/badges/faithful.svg',
-  './assets/badges/crown-of-life.svg'
+  './assets/icons/favicon.ico'
 ];
 
+// The page itself decides when to reload into a new version (at the title
+// screen, never mid-fight), so a new worker can take over straight away.
+// cache:'reload' skips the browser's HTTP cache, which could hold old files.
 self.addEventListener('install', event => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(PRECACHE_URLS))
+      .then(cache => cache.addAll(PRECACHE_URLS.map(u => new Request(u, { cache: 'reload' }))))
   );
 });
 
