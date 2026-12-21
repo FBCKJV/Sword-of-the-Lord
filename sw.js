@@ -2,7 +2,7 @@
 // fetch fresh files instead of serving the previous cache. Same pattern as
 // the Hymns app: one version string, cache name derived from it, old caches
 // swept on activate.
-const VERSION = 'v16';
+const VERSION = 'v17';
 const CACHE_NAME = `sword-of-the-lord-${VERSION}`;
 
 const PRECACHE_URLS = [
@@ -10,6 +10,7 @@ const PRECACHE_URLS = [
   './index.html',
   './manifest.json',
   './3d/css/style.css',
+  './3d/js/armour.js',
   './3d/js/audio-state.js',
   './3d/js/creature.js',
   './3d/js/duel.js',

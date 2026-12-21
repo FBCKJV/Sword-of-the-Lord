@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.js';
 import { makeTextures, flameTexture, softDot } from './textures.js';
 
+import { piece } from './armour.js';
 export const CELL = 3; const LOW = 3.5, HIGH = 8.5;
 const DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
 let T, flameT, dotT;
@@ -21,7 +22,7 @@ const tinted=(g,v)=>{ g=g.index?g.toNonIndexed():g; g.setAttribute('color',new T
 function skull(){ const ball=(r,x,y,z,a,b,c,v)=>tinted(new THREE.SphereGeometry(r,10,8).scale(a,b,c).translate(x,y,z),v); return THREE.mergeGeometries([ball(.10,0,.02,0,1,1,1.2,1),ball(.055,0,-.055,.085,1.1,.9,.9,.9),ball(.028,-.038,0,.105,1,1,.8,.03),ball(.028,.038,0,.105,1,1,.8,.03),ball(.012,0,-.035,.128,1,1.4,.8,.03)]); }
 
 export class Dungeon {
-  constructor(def, seed = 5){
+  constructor(def, owned = new Set(), seed = 5){
     T ??= makeTextures(); flameT ??= flameTexture(); dotT ??= softDot();
     this.def=def; this.map=def.map; this.h=this.map.length; this.w=this.map[0].length; this.group=new THREE.Group(); this.torches=[]; this.flames=[]; this.spots={}; this.solids=[]; this.lecterns=[]; this.seen=new Uint8Array(this.w*this.h); this.time=0;
     const R=rand(seed), high=this.map.some(r=>r.includes(','));
@@ -50,6 +51,7 @@ export class Dungeon {
     this.torchMeshes(); this.motes(high?0xff7a30:0xffc98a, high);
     if(high) for(const z of [12,15]) for(const x of [6.5,15.5]) this.torches.push({p:new THREE.Vector3(x*CELL,1.0,z*CELL),c:0xff4210,i:26,d:15});
     if(this.spots.G) this.gate(this.spots.G); if(this.spots.o) this.oil(this.spots.o); if(this.spots.E) this.descent(this.spots.E); if(this.spots['3']) this.throne(this.spots['3'],mw);
+    this.relics=[]; 'AB'.split('').forEach((c,i)=>{ const k=def.armour[i]; if(this.spots[c]&&!owned.has(k)) this.relic(k,this.spots[c]); });
     for(const k of 'abc') if(this.spots[k]) this.lectern(k,this.spots[k]);
   }
   at(x,z){ return this.map[z]?.[x] ?? '#'; }
@@ -82,6 +84,9 @@ export class Dungeon {
     const beam=new THREE.Mesh(new THREE.CylinderGeometry(.22,.62,2.5,20,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{a:{value:1}},vertexShader:'varying vec2 v;varying float f;void main(){v=uv;vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);f=abs(dot(n,normalize(p.xyz)));gl_Position=projectionMatrix*p;}',fragmentShader:'varying vec2 v;varying float f;uniform float a;void main(){float k=f*f*(1.-v.y)*smoothstep(0.,.25,v.y)*.42*a;gl_FragColor=vec4(vec3(1.,.78,.42)*k,1.);}'})); beam.position.y=2.0;
     g.add(post,foot,top,beam); g.position.copy(p); this.group.add(g); this.solids.push({x:p.x,z:p.z,r:.30}); for(const [a,h] of [[-.42,.16],[.45,.24],[.33,.12]]){ const c=new THREE.Mesh(new THREE.CylinderGeometry(.035,.04,h,8),this.cm??=new THREE.MeshStandardMaterial({color:0xd8c7a0,roughness:.5,emissive:0x552200})); c.position.set(p.x+a,h/2,p.z+.28); this.group.add(c); this.flame(p.x+a,h+.02,p.z+.28,.20); }
     const L={k,p,g,beam,page,read:false}; this.torches.push({p:new THREE.Vector3(p.x,1.7,p.z),c:0xffc878,i:9,d:7}); this.lecterns.push(L); }
+  relic(k,p){ const g=new THREE.Group(), st=new THREE.MeshStandardMaterial({...T.wall,color:this.def.tint}), base=new THREE.Mesh(new THREE.CylinderGeometry(.34,.44,.75,8),st), cap=new THREE.Mesh(new THREE.CylinderGeometry(.44,.36,.12,8),st), m=piece(k); base.position.y=.375; cap.position.y=.80; m.position.y=1.38; m.scale.setScalar(1.15); g.add(base,cap,m);
+    const ray=new THREE.Mesh(new THREE.ConeGeometry(.75,2.6,20,1,true),new THREE.MeshBasicMaterial({color:0xffc860,transparent:true,opacity:.032,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})); ray.position.y=2.2; g.add(ray); g.position.copy(p); this.group.add(g); this.solids.push({x:p.x,z:p.z,r:.42}); const l={p:new THREE.Vector3(p.x+.5,1.9,p.z+.6),c:0xffd070,i:13,d:7}; this.torches.push(l); this.relics.push({k,p,m,ray,l}); }
+  takeRelic(r){ r.m.visible=r.ray.visible=false; this.relics=this.relics.filter(q=>q!==r); this.torches=this.torches.filter(t=>t!==r.l); }
   gate(p){ const m=new THREE.Mesh(new THREE.BoxGeometry(2.5,LOW,.22),new THREE.MeshStandardMaterial({...T.wood,color:0xffffff,roughness:.55,metalness:.2})); const uv=m.geometry.attributes.uv; m.position.set(p.x,LOW/2,p.z); const mat=this.crossM=new THREE.MeshStandardMaterial({color:0x6b4a18,emissive:0xffb43a,emissiveIntensity:.25,metalness:.6,roughness:.35}); for(const s of [-1,1]){ const v=new THREE.Mesh(new THREE.BoxGeometry(.11,1.25,.05),mat), h=new THREE.Mesh(new THREE.BoxGeometry(.72,.11,.05),mat); v.position.set(0,.05,s*.13); h.position.set(0,.32,s*.13); m.add(v,h); } this.gateMesh=m; this.gateOpen=false; this.gateLift=0; this.group.add(m); }
   oil(p){ const g=new THREE.Group(), b=new THREE.MeshStandardMaterial({color:0xc88a35,metalness:.85,roughness:.3,emissive:0x331500}), bowl=new THREE.Mesh(new THREE.SphereGeometry(.17,16,8,0,6.29,0,1.75),b); bowl.scale.y=.6; bowl.rotation.x=Math.PI; const sp=new THREE.Mesh(new THREE.ConeGeometry(.06,.22,8),b); sp.position.set(.2,.03,0); sp.rotation.z=-1.2; const st=new THREE.Mesh(new THREE.CylinderGeometry(.3,.38,.8,8),new THREE.MeshStandardMaterial({...T.wall,color:this.def.tint})); st.position.y=.4; bowl.position.y=.90; sp.position.y=.93; g.add(bowl,sp,st); g.position.copy(p); this.group.add(g); this.oilFlame=this.flame(p.x+.30,.98,p.z,.34); this.solids.push({x:p.x,z:p.z,r:.36}); this.torches.push({p:new THREE.Vector3(p.x,1.5,p.z),c:0xffb050,i:8,d:7}); this.oilUsed=false; }
   descent(p){ const m=new THREE.Mesh(new THREE.PlaneGeometry(2.3,LOW),new THREE.MeshBasicMaterial({color:0xffe2a8,transparent:true,opacity:.9})); m.position.set(p.x,LOW/2,p.z+1.2); m.rotation.y=Math.PI; this.group.add(m); this.torches.push({p:new THREE.Vector3(p.x,1.8,p.z-.3),c:0xffdca0,i:22,d:10}); }
@@ -94,6 +99,7 @@ export class Dungeon {
   update(dt,cam){ const t=this.time+=dt; this.mm.uniforms.t.value=t; this.lava.map.offset.set(t*.012,t*.02); this.lava.emissiveMap.offset.copy(this.lava.map.offset);
     for(const f of this.flames){ const u=f.userData, k=1+.16*Math.sin(t*13+u.o)+.10*Math.sin(t*23+u.o*2); f.scale.set(u.s*.62*(2-k),u.s*1.2*k,1); f.visible=f.position.distanceToSquared(cam)<900; }
     for(const L of this.lecterns){ L.beam.material.uniforms.a.value=(L.read?.18:1)*(.85+.15*Math.sin(t*2)); L.g.rotation.y=Math.atan2(cam.x-L.p.x,cam.z-L.p.z); }
+    for(const r of this.relics){ r.m.rotation.y=t*.8; r.m.position.y=1.38+Math.sin(t*1.6)*.05; }
     if(this.halo){ this.halo.rotation.z=t*.12; this.halo.material.opacity=.75+.2*Math.sin(t*1.7); }
     if(this.gateMesh&&this.gateOpen&&this.gateLift<1){ this.gateLift=Math.min(1,this.gateLift+dt*.45); this.gateMesh.position.y=LOW/2+this.gateLift*(LOW-.15); this.crossM.emissiveIntensity=2.5; } }
   dispose(){ this.group.traverse(o=>{ o.geometry?.dispose(); if(o.isInstancedMesh) o.dispose(); }); this.group.removeFromParent(); }

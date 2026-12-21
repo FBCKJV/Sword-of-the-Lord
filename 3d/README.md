@@ -19,6 +19,7 @@ Three depths, ending at Satan's throne.
 |---|---|
 | `js/levels.js` | Maps (drawn in text), which demon and verse tier goes where |
 | `js/duel.js` | Combat: speed, chaff, signature attacks |
+| `js/armour.js` | The armour of God: verses, benefits, 3D pieces |
 | `js/marks.js` | The fish and cross trail |
 | `js/dungeon.js`, `js/textures.js` | Stone, torches, gates, throne room |
 | `js/creature.js` | Demon materials and animation |

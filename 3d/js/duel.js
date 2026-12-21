@@ -38,23 +38,25 @@ const HT=half(true), HB=half(false), HIT=new THREE.PlaneGeometry(WW*1.08,PH*1.3)
 
 export class Duel {
   // hud: callbacks {word, verse, wrong, slow, done, say}
-  constructor({ cam, demon, verses, tier, diff, known, hud }){
-    Object.assign(this,{cam,demon,verses,tier,diff,known,hud}); this.boss=tier==='boss'; this.t=this.boss?4:tier; this.root=new THREE.Group(); cam.add(this.root); this.pl=[]; this.fx=[]; this.vi=0; this.i=0; this.combo=0; this.drawn=false; this.intro=1; this.atks=[]; this.seen={}; this.pop=[]; this.lock=0; this.start=demon.dist; this.sig={}; this.castIn=2.6; this.tele=0; this.miss=0; this.perfect=true; this.over=false; this.wait=0; this.count=0; this.load();
+  constructor({ cam, demon, verses, tier, diff, known, hud, armour = new Set() }){
+    Object.assign(this,{cam,demon,verses,tier,diff,known,hud,armour}); this.boss=tier==='boss'; this.t=this.boss?4:tier; this.root=new THREE.Group(); cam.add(this.root); this.pl=[]; this.fx=[]; this.vi=0; this.i=0; this.combo=0; this.drawn=false; this.intro=1; this.atks=[]; this.seen={}; this.pop=[]; this.lock=0; this.start=demon.dist; this.sig={}; this.castIn=2.6; this.tele=0; this.miss=0; this.perfect=true; this.over=false; this.wait=0; this.count=0; this.calm=0; this.prayed=false; this.autoDart=armour.has('faith'); this.load();
   }
   cool(){ const [a,b]={easy:[5,7],standard:[3.4,5.2],valiant:[2.4,4]}[this.diff.key]; return (a+Math.random()*(b-a))*(this.vi&&this.boss?.75:1); }
   draw(){ if(this.drawn) return; this.drawn=true; this.intro=1.5; }
-  load(){ this.words=this.verses[this.vi].text.split(' '); this.i=0; this.missV=0; this.hud.verse(this.verses[this.vi],this.words,0); }
+  load(){ this.hope=this.armour.has('salvation'); this.words=this.verses[this.vi].text.split(' '); this.i=0; this.missV=0; this.hud.verse(this.verses[this.vi],this.words,0); }
   get want(){ return clean(this.words[this.i]); }
   options(){ const n=(this.diff.key==='easy'?3:4), out=[this.want], later=this.words.slice(this.i+1,this.i+7).map(clean); const pools=[]; if(this.t>=this.diff.trickyDecoyTier) pools.push(later,later); pools.push(CHAFF,ALL,ALL); let g=0; while(out.length<n&&g++<200){ const p=pools[Math.floor(Math.random()*pools.length)], w=p[Math.floor(Math.random()*p.length)]; if(w&&!out.includes(w)) out.push(w); } return shuffle(out); }
   slots(n){ const d=2.1, H=2*d*Math.tan(this.cam.fov*Math.PI/360), W=H*this.cam.aspect, out=[]; if(this.cam.aspect<.95){ const s=Math.min(1.05,(W*.47)/WW), rows=Math.ceil(n/2); for(let i=0;i<n;i++){ const r=Math.floor(i/2), last=n%2&&i===n-1; out.push({x:last?0:(i%2?1:-1)*W*.245,y:-H*.075-r*PH*s*1.28+(rows>2?.08:0),s}); } }
     else { const s=Math.min(1.12,(W*.94/n)/WW); for(let i=0;i<n;i++){ const u=n>1?i/(n-1)*2-1:0; out.push({x:u*W*.5*(1-1/n)*.94,y:-H*.05-(1-u*u)*H*.12,s}); } } return out.map(o=>({...o,z:-d})); }
-  deal(){ const o=this.options(), s=this.slots(o.length), hov=matchMedia('(hover:hover)').matches; o.forEach((w,i)=>{ const map=plaqueTexture(w,hov?i+1:0), g=new THREE.Group(), mat=new THREE.MeshBasicMaterial({map,transparent:true,depthTest:false,fog:false,toneMapped:false,opacity:0}); const a=new THREE.Mesh(HT,mat), b=new THREE.Mesh(HB,mat), h=new THREE.Mesh(HIT,new THREE.MeshBasicMaterial({visible:false})); a.renderOrder=b.renderOrder=50; g.add(a,b,h); g.position.set(0,.05,-5); g.scale.setScalar(.15); this.root.add(g); this.pl.push({g,a,b,h,mat,w,slot:s[i],age:-i*.05,ph:Math.random()*6}); h.userData.p=this.pl.at(-1); }); this.age=0; }
+  deal(){ const o=this.options(), s=this.slots(o.length), hov=matchMedia('(hover:hover)').matches; o.forEach((w,i)=>{ const map=plaqueTexture(w,hov?i+1:0), g=new THREE.Group(), mat=new THREE.MeshBasicMaterial({map,transparent:true,depthTest:false,fog:false,toneMapped:false,opacity:0}); const a=new THREE.Mesh(HT,mat), b=new THREE.Mesh(HB,mat), h=new THREE.Mesh(HIT,new THREE.MeshBasicMaterial({visible:false})); a.renderOrder=b.renderOrder=50; g.add(a,b,h); g.position.set(0,.05,-5); g.scale.setScalar(.15); this.root.add(g); this.pl.push({g,a,b,h,mat,w,slot:s[i],age:-i*.05,ph:Math.random()*6}); h.userData.p=this.pl.at(-1); }); this.age=0; this.lie=this.armour.has('truth'); }
+  // Praying always: the whole armour lets him be stilled once in a fight
+  pray(){ if(this.prayed||!this.drawn||this.intro>0||this.over||this.lock>50) return false; this.prayed=true; this.dropAll(); this.sig={}; this.tele=0; this.calm=7; this.demon.pushed=3; this.castIn=Math.max(this.castIn,2); return true; }
   relayout(){ const s=this.slots(this.pl.length); this.pl.forEach((p,i)=>p.slot=s[i]); }
   pick(ndc,ray){ if(this.intro>0||this.over) return; ray.setFromCamera(ndc,this.cam); const h=this.lock<=0&&ray.intersectObjects(this.pl.map(p=>p.h))[0]; if(h) return this.strike(h.object.userData.p);
     const a=this.atks.map(a=>{ const v=a.g.getWorldPosition(new THREE.Vector3()).project(this.cam); return [a,Math.hypot((v.x-ndc.x)*this.cam.aspect,v.y-ndc.y)]; }).filter(q=>q[0].t>0&&q[1]<q[0].r).sort((x,y)=>x[1]-y[1])[0]; if(a) this.answer(a[0]); }
   parry(){ const a=this.atks.filter(a=>a.t>0).sort((x,y)=>(x.T-x.t)-(y.T-y.t))[0]; if(a&&this.intro<=0) this.answer(a); }
   // --- the demon's attacks and how each is met
-  launch(k,delay=0){ const A=ATTACKS[k], g=new THREE.Group(), T=A.secs*({easy:1.35,standard:1,valiant:.8}[this.diff.key]); const a={k,g,T,t:-delay,hp:A.hp||1,r:.27,side:Math.random()<.5?-1:1}; if(k==='dart'){ a.s=glyph(tex().dart,true); g.add(a.s); } else if(k!=='snatch'){ a.s=glyph(tex().mark); a.o=glyph(tex().ring,true); g.add(a.s,a.o); } g.visible=false; this.root.add(g); this.atks.push(a); if(k==='guard') this.demon.c.want.guard=1; }
+  launch(k,delay=0){ const A=ATTACKS[k], g=new THREE.Group(), T=A.secs*({easy:1.35,standard:1,valiant:.8}[this.diff.key]); const a={k,g,T:T*(k==='dart'&&this.armour.has('faith')?1.25:k==='snatch'&&this.armour.has('salvation')?1.4:1),t:-delay,hp:this.armour.has('spirit')?1:A.hp||1,r:.27,side:Math.random()<.5?-1:1}; if(k==='dart'){ a.s=glyph(tex().dart,true); g.add(a.s); } else if(k!=='snatch'){ a.s=glyph(tex().mark); a.o=glyph(tex().ring,true); g.add(a.s,a.o); } g.visible=false; this.root.add(g); this.atks.push(a); if(k==='guard') this.demon.c.want.guard=1; }
   answer(a){ if(a.k==='snatch') return; a.hp--; a.hurt=1; if(a.hp>0) return this.hud.parry(a.k,false,this.at(a)); this.drop(a); this.demon.pushed=Math.max(this.demon.pushed,a.k==='pounce'?2.4:a.k==='guard'?1.1:.35); if(a.k==='dart'){ const s=glyph(tex().shield); s.position.copy(a.g.position); this.root.add(s); this.pop.push({s,t:0}); } this.hud.parry(a.k,true,this.at(a)); }
   at(a){ return a.g.getWorldPosition(new THREE.Vector3()); }
   drop(a){ a.g.traverse(o=>o.material?.dispose()); a.g.removeFromParent(); this.atks=this.atks.filter(b=>b!==a); if(a.k==='guard') this.demon.c.want.guard=0; }
@@ -66,28 +68,31 @@ export class Duel {
       if(a.k==='dart'){ const e=u*u*.6+u*.4; a.g.position.set(c.x+(a.side*W*.24-c.x)*e,c.y+(H*.10-c.y)*e+Math.sin(u*Math.PI)*H*.10,-2.3); const s=(.16+.62*e)*(1+.08*Math.sin(t*30)); a.s.scale.setScalar(s); a.s.material.rotation=t*5; }
       else if(a.k!=='snatch'){ a.g.position.copy(c); a.g.position.y=Math.max(c.y,H*.11); a.s.scale.setScalar(.62+a.hurt*.2); a.s.material.rotation=t*.8; a.o.scale.setScalar(a.k==='guard'?.80+.05*Math.sin(t*6):.72+1.1*(1-u)); }
       if(a.k==='pounce'){ const D=this.demon; a.d0??=D.dist; if(u>.22){ const k=(u-.22)/.78; D.dist=a.d0+(1.75-a.d0)*k*k; } }
+      if(a.k==='dart'&&this.autoDart&&u>.72){ this.autoDart=false; this.answer(a); continue; }
       if(u>=1){ this.drop(a); this.combo=0; if(a.k==='pounce'){ this.demon.c.lunge(); this.demon.pushed=2.6; } if(a.k==='snatch'){ this.missV++; this.perfect=false; this.demon.pushed=1.4; this.clearAll('fade'); this.lock=this.wait=.5; } this.hud.struck(ATTACKS[a.k].miss); if(this.lock>50) return; } }
     this.pop=this.pop.filter(p=>{ p.t+=dt; p.s.scale.setScalar(.55+p.t*.9); p.s.material.opacity=1-p.t/.45; if(p.t<.45) return true; p.s.removeFromParent(); p.s.material.dispose(); return false; }); }
   key(n){ if(this.lock>0||this.intro>0) return; const p=[...this.pl].sort((a,b)=>a.slot.x-b.slot.x)[n-1]; if(p) this.strike(p); }
   toss(p,mode){ this.fx.push({p,mode,t:0}); }
   clearAll(mode){ this.pl.forEach(p=>this.toss(p,mode)); this.pl=[]; }
   strike(p){ const right=p.w===this.want, g=this.has('guard'); if(g){ g.hurt=1; return this.hud.block(); }
-    if(right){ this.combo++; this.hud.word({quick:this.age<2.2,combo:this.combo,at:p}); this.toss(p,'cut'); this.pl=this.pl.filter(q=>q!==p); this.clearAll('fade'); this.demon.pushed=Math.min(1.7,1.1+this.combo*.03); { const s=this.has('snatch'); if(s) this.drop(s); } this.i++; this.hud.verse(this.verses[this.vi],this.words,this.i);
+    if(right){ this.combo++; this.hud.word({quick:this.age<2.2,combo:this.combo,at:p}); this.toss(p,'cut'); this.pl=this.pl.filter(q=>q!==p); this.clearAll('fade'); this.demon.pushed=Math.min(1.7,1.1+this.combo*.03)*(this.armour.has('spirit')?1.3:1); { const s=this.has('snatch'); if(s) this.drop(s); } this.i++; this.hud.verse(this.verses[this.vi],this.words,this.i);
       if(this.i>=this.words.length) this.verseDone(); else { this.lock=.16; this.wait=.16; } }
     else { this.fail(p); this.hud.wrong(); } }
   // The true word burns gold for a moment: every mistake teaches.
   fail(p){ this.dropAll(); this.combo=0; this.perfect=false; this.missV++; const t=this.pl.find(q=>q.w===this.want); if(p){ this.toss(p,'ash'); this.pl=this.pl.filter(q=>q!==p); } this.pl.forEach(q=>{ if(q===t) q.gold=1; else this.toss(q,'fade'); }); this.pl=t?[t]:[]; this.lock=1.35; this.wait=1.35; this.demon.pushed=1.7; this.demon.c.lunge(); }
   verseDone(){ this.dropAll(); this.sig={}; this.hud.verseDone(this.verses[this.vi],this.missV===0); this.vi++; if(this.vi>=this.verses.length){ this.over=true; this.hud.done(this.perfect); } else { this.lock=2.4; this.wait=2.4; this.next=true; this.demon.pushed=3; } }
-  cast(){ const own=this.boss?['pounce','guard','snatch','flurry','veil'][Math.floor(Math.random()*5)]:this.demon.sig; const k=this.count++%2?'dart':own; this.demon.c.want.laugh=0; this.hud.say(ATTACKS[k].say,1700); if(k==='flurry'||k==='veil') this.sig={k,t:ATTACKS[k].secs}; else this.launch(k); if(k==='dart'&&this.count>2&&this.diff.key!=='easy') this.launch('dart',.8); }
+  cast(){ const own=this.boss?['pounce','guard','snatch','flurry','veil'][Math.floor(Math.random()*5)]:this.demon.sig; const k=this.count++%2?'dart':own; this.demon.c.want.laugh=0; this.hud.say(ATTACKS[k].say,1700); if(k==='flurry'||k==='veil') this.sig={k,t:ATTACKS[k].secs*(this.armour.has('salvation')?.5:1)}; else this.launch(k); if(k==='dart'&&this.count>2&&this.diff.key!=='easy') this.launch('dart',.8); }
   update(dt,t){ const D=this.demon;
     if(!this.drawn){ D.c.want.laugh=1; D.c.want.walk=0; }
     else if(this.intro>0){ this.intro-=dt; D.c.want.laugh=0; if(this.intro<=0) this.deal(); }
-    else if(!this.over){ this.lock=Math.max(0,this.lock-dt); this.age+=dt;
+    else if(!this.over){ this.lock=Math.max(0,this.lock-dt); this.age+=dt; const still=this.calm>0; this.calm=Math.max(0,this.calm-dt);
+      if(this.lie&&this.age>1.3&&this.lock<=0&&this.pl.length>2){ this.lie=false; const f=this.pl.filter(p=>p.w!==this.want), p=f[Math.floor(Math.random()*f.length)]; this.toss(p,'ash'); this.pl=this.pl.filter(q=>q!==p); }
+      if(this.hope&&this.age>3.6&&this.lock<=0&&this.pl.length){ this.hope=false; const p=this.pl.find(p=>p.w===this.want); if(p) p.gold=1; }
       if(this.wait>0){ this.wait-=dt; if(this.wait<=0){ this.clearAll('fade'); if(this.next){ this.next=false; this.load(); } this.deal(); } }
       if(this.sig.t>0) this.sig.t-=dt;
-      if(this.tele>0){ this.tele-=dt; if(this.tele<=0) this.wait>0||!this.pl.length?this.tele=.1:this.cast(); } else if(!this.atks.length&&!(this.sig.t>0)&&(this.castIn-=dt)<=0){ this.castIn=this.cool(); this.tele=.55; D.c.want.laugh=1; this.hud.tele(); }
+      if(still); else if(this.tele>0){ this.tele-=dt; if(this.tele<=0) this.wait>0||!this.pl.length?this.tele=.1:this.cast(); } else if(!this.atks.length&&!(this.sig.t>0)&&(this.castIn-=dt)<=0){ this.castIn=this.cool(); this.tele=.55; D.c.want.laugh=1; this.hud.tele(); }
       if(this.lock<=.2) this.assail(dt,t); if(this.over||this.lock>50) return;
-      const on=k=>this.sig.t>0&&this.sig.k===k; const v=(.46+.05*this.t)*this.diff.speedMult*(this.boss&&this.vi?1.15:1); const adv=this.lock<=0&&this.tele<=0&&!this.has('pounce'); if(D.pushed>0){ const s=Math.min(D.pushed,dt*5); D.pushed-=s; D.dist=Math.min(this.start,D.dist+s); } else if(adv) D.dist-=v*dt; D.c.want.walk=adv&&!(D.pushed>0)?1:0;
+      const on=k=>this.sig.t>0&&this.sig.k===k; const v=(.46+.05*this.t)*this.diff.speedMult*(this.armour.has('peace')?.8:1)*(this.boss&&this.vi?1.15:1); const adv=!still&&this.lock<=0&&this.tele<=0&&!this.has('pounce'); if(D.pushed>0){ const s=Math.min(D.pushed,dt*5); D.pushed-=s; D.dist=Math.min(this.start,D.dist+s); } else if(adv) D.dist-=v*dt; D.c.want.walk=adv&&!(D.pushed>0)?1:0;
       if(D.dist<1.75*(this.boss?1.5:1)&&adv){ this.fail(null); this.hud.slow(); }
       if(on('flurry')&&(this.shuf=(this.shuf||0)-dt)<=0){ this.shuf=.95; const s=shuffle(this.pl.map(p=>p.slot)); this.pl.forEach((p,i)=>p.slot=s[i]); } }
     const veil=this.sig.t>0&&this.sig.k==='veil', sn=this.has('snatch'), sk=sn?Math.pow(Math.max(0,sn.t/sn.T),1.6)*.9:0, sc=sn?this.chest():null;
