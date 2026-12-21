@@ -63,7 +63,7 @@ const damp = (a,b,k,dt) => a + (b-a)*(1-Math.exp(-k*dt));
 export class Creature {
   constructor(key){
     this.key = key; this.o = LOOK[key]; this.t = Math.random()*9;
-    this.group = new THREE.Group(); this.w = { walk:0, laugh:0, hit:0, atk:0, sit:0 }; this.want = { walk:0, laugh:0, sit:0 };
+    this.group = new THREE.Group(); this.w = { walk:0, laugh:0, hit:0, atk:0, sit:0, guard:0 }; this.want = { walk:0, laugh:0, sit:0, guard:0 };
     // each demon appears once at a time, so the loaded scene is used directly
     const src = lib[key].scene; src.traverse(o => { if(o.isMesh){ this.mesh = o; } });
     this.mat = hideMaterial({ rim:this.o.rim }); this.mesh.material = this.mat; this.mesh.frustumCulled = false; this.mesh.castShadow = true;
@@ -97,7 +97,7 @@ export class Creature {
     r('neck', .12*hit - .18*w.laugh - cr*.2); r('head', .28*hit - .22*w.laugh - .1*atk - cr*.15, .14*S(t*.77)*(1-w.laugh), .10*S(t*.53)); r('jaw', .02 + .16*w.laugh + .16*lj + .30*atk);
     for(const [n,p] of [['L',1],['R',-1]]){
       const arm = o.armed && n==='L', open = (o.wide||.3) + .35*w.laugh + .05*br*p, raise = atk*(n==='R'||!o.armed ? 1 : .3);
-      r('arm'+n, -.35 + .4*s*p*k - 1.5*raise + .3*hit - .25*sit, 0, p*(open + .25*raise)); r('fore'+n, -.75 - .4*w.laugh*(o.armed?.3:1) + .3*raise - .4*hit - (arm?.55:0) - .1*S(t*1.3+p), 0, 0); r('hand'+n, -.2 + .15*S(t*1.9+p), 0, 0);
+      r('arm'+n, -.35 - (arm?.75*w.guard:0) + .4*s*p*k - 1.5*raise + .3*hit - .25*sit, 0, p*(open + .25*raise)); r('fore'+n, -.75 - .4*w.laugh*(o.armed?.3:1) + .3*raise - .4*hit - (arm?.55:0) - .1*S(t*1.3+p), 0, 0); r('hand'+n, -.2 + .15*S(t*1.9+p), 0, 0);
       r('leg'+n, -.5*s*p*k - cr*1.15 - 1.42*sit - .15*hit, 0, p*(.05 + cr*.35 + .16*sit)); r('shin'+n, .25*k + .55*Math.max(0,c*p)*k + cr*2.0 + 1.42*sit + .3*hit); r('foot'+n, -cr*.85 - .1*k);
       r('back'+n, .15*S(t*2+p), 0, .22*S(t*1.6+p*2)); const fl = S(t*(1.3+2*atk)+.3);
       r('wing1'+n, .06*fl, p*(.35 - .3*w.laugh - .25*atk), p*(-.16 + .12*fl + .20*w.laugh - .35*hit)); r('wing2'+n, 0, p*(.35 - .3*w.laugh), p*(-.10 + .14*S(t*1.3-.4) + .10*w.laugh));

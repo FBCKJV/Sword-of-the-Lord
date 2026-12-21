@@ -6,7 +6,12 @@ no build step. The 2D game is untouched.
 
 How it plays: follow the fish to an open Bible, read the verse, then face the
 demon it belongs to and strike its words in order. Right words drive him back;
-wrong words or delay cost a shield. The sealed gate asks where a verse is written.
+wrong words or delay cost a shield. The sword stays sheathed until a demon bars
+the way and the player draws it. While the verse is being struck the demon
+attacks: fiery darts (tap to quench), and one trick of his own: the hound leaps,
+the wraith snatches the words away, the bone guard hides behind a shield, the
+fiend scatters the words, the dervish veils them, and Satan does all of these.
+Timings are in `ATTACKS` at the top of `js/duel.js`. The sealed gate asks where a verse is written.
 Three depths, ending at Satan's throne.
 
 | File | What to change there |
