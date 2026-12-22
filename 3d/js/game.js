@@ -26,11 +26,11 @@ audio.soundEnabled=store.get('sound',true); audio.musicEnabled=store.get('music'
 
 // --- renderer
 const R=new THREE.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:'high-performance'}); R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.25;
-const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(68,1,.03,70); cam.rotation.order='YXZ'; scene.add(cam); scene.fog=new THREE.FogExp2(0,.05);
-const hemi=new THREE.HemisphereLight(0x8c93b0,0x3a2010,.35), lamp=new THREE.PointLight(0xffd6a0,9,13,1.5); scene.add(hemi); cam.add(lamp); lamp.position.set(-.5,.75,.9);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(68,1,.03,70); cam.rotation.order='YXZ'; scene.add(cam); scene.fog=new THREE.FogExp2(0,.038);
+const hemi=new THREE.HemisphereLight(0xa8a6b8,0x5a3a20,.8), lamp=new THREE.PointLight(0xffd6a0,9,13,1.5); scene.add(hemi); cam.add(lamp); lamp.position.set(-.5,.75,.9);
 // a key light that follows whichever demon is fighting, so it is never lost in the dark
 const foeLight=new THREE.PointLight(0xffb070,0,9,1.4); scene.add(foeLight);
-const pool=new LightPool(scene,touch?3:5);
+const pool=new LightPool(scene,touch?4:6);
 let quality={ratio:Math.min(devicePixelRatio||1,touch?1.6:1.75),bloom:true};
 const rt=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:touch?2:4}), comp=new THREE.EffectComposer(R,rt); comp.addPass(new THREE.RenderPass(scene,cam)); const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),.42,.6,1.0); comp.addPass(bloom); comp.addPass(new THREE.OutputPass());
 function resize(){ const w=innerWidth,h=innerHeight; R.setPixelRatio(quality.ratio); R.setSize(w,h,false); comp.setPixelRatio(quality.ratio); comp.setSize(w,h); cam.aspect=w/h; cam.fov=w<h?74:62; cam.updateProjectionMatrix(); placeArm(); G.duel?.relayout(); } addEventListener('resize',resize);
@@ -62,7 +62,7 @@ G.epoch=0; let fresh=false;
 let D=null, marks=null, foes=[], P=new THREE.Vector3(), yaw=0, pitch=0, bob=0, shake=0, hurt=0, swing=9, swingDir=1, drawn=0, draw_=0, glow=0, clock=0;
 function enter(i,{keep=false}={}){
   G.epoch++; G.depth=i; drawn=draw_=0; $('draw').classList.add('off'); G.duel?.dispose(); G.duel=null; const def=DEPTHS[i];
-  if(!keep){ foes.forEach(f=>f.g.removeFromParent()); D?.dispose(); pool.reset(); D=new Dungeon(def,G.armour); scene.add(D.group); scene.background=new THREE.Color(def.fog); scene.fog.color.set(def.fog); scene.fog.density=i===2?.034:.05; hemi.color.set(i===2?0x9a5a48:0x8c93b0);
+  if(!keep){ foes.forEach(f=>f.g.removeFromParent()); D?.dispose(); pool.reset(); D=new Dungeon(def,G.armour); scene.add(D.group); scene.background=new THREE.Color(def.fog); scene.fog.color.set(def.fog); scene.fog.density=i===2?.03:.038; hemi.color.set(i===2?0x9a5a48:0x8c93b0);
     foes=def.demons.map((k,n)=>{ const c=new Creature(k), p=D.spots[n+1].clone(), sh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:shadowT,transparent:true,opacity:.85,depthWrite:false})); sh.rotation.x=-Math.PI/2; sh.position.y=.02; sh.scale.setScalar((k==='satan'?4:2)); const g=new THREE.Group(); g.add(c.group,sh); g.position.copy(p); scene.add(g); return { c,g,key:k,home:p,name:NAMES[k].name,sig:WAYS[k][0],tier:def.tiers[n],verses:versesFor(def.tiers[n],G.used,G.wins),known:false,dead:false,n,pushed:0,dist:0 }; }); G.recited=[]; marks=new Marks(D,{easy:1,standard:.75,valiant:.28}[G.diff]); }
   foes.forEach(f=>{ if(!f.dead){ f.g.position.copy(f.home); f.g.rotation.y=Math.atan2(D.spots.S.x-f.home.x,D.spots.S.z-f.home.z); if(f.key==='satan'){ f.g.position.z-=.15; f.g.rotation.y=Math.PI; f.c.want.sit=1; f.c.w.sit=1; f.c.group.position.y=.62; f.c.group.position.z=-.1; } f.c.want.laugh=f.c.want.walk=f.c.want.guard=0; f.pushed=0; } });
   P.copy(D.spots.S); yaw=def.face; pitch=0; const open=[[0,-1,0],[1,0,-Math.PI/2],[0,1,Math.PI],[-1,0,Math.PI/2]].map(([a,b,y])=>[D.clear(P,a,b,20),y]).sort((a,b)=>b[0]-a[0])[0]; yaw=open[1];
@@ -86,7 +86,7 @@ const armourList=()=>`<div class="scroll book">${ARMOUR.map(a=>`<b>${esc(a.name)
 function pray(){ if(G.mode!=='duel'||G.armour.size<ARMOUR.length||!G.duel.pray()) return; $('pray').classList.add('off'); sfx.playSelah(); banner('Praying always',PRAYER.ref,1500); glow=1; }
 
 // --- duel
-function begin(f){ G.mode='duel'; G.mark={score:G.score,lamp:G.lamp}; /* an unfinished fight earns nothing */ dropStick(); const dx=f.g.position.x-P.x,dz=f.g.position.z-P.z; f.dist=Math.max(3.2,Math.hypot(dx,dz)); f.dir=Math.atan2(dx,dz); if(f.key==='satan'){ f.c.want.sit=0; } $('goal').textContent=''; $('foe').classList.remove('off'); $('foeName').textContent=f.name; $('flee').classList.remove('off'); $('strip').classList.remove('off'); (f.key==='satan'?playBossTheme:playBattleTheme)(); sfx.playDemonCast();
+function begin(f){ G.mode='duel'; G.mark={score:G.score,lamp:G.lamp}; /* an unfinished fight earns nothing */ dropStick(); const dx=f.g.position.x-P.x,dz=f.g.position.z-P.z; f.dist=Math.hypot(dx,dz); f.dir=Math.atan2(dx,dz); f.near=f.key==='satan'?7.6:4.6; f.arena=D.arena(P,f.g.position,f.near,f.key==='satan'?1.3:.95); if(f.key==='satan'){ f.c.want.sit=0; } $('goal').textContent=''; $('foe').classList.remove('off'); $('foeName').textContent=f.name; $('flee').classList.remove('off'); $('strip').classList.remove('off'); (f.key==='satan'?playBossTheme:playBattleTheme)(); sfx.playDemonCast();
   const total=f.verses.reduce((s,v)=>s+v.text.split(' ').length,0); let done=0; const diff=getDifficulty(G.diff); banner(f.name,WAYS[f.key][1]+(f.known?'':'. His scroll is unread: half again the reward'),60000); $('draw').classList.remove('off'); const bar=()=>$('foeBar').style.width=100*(1-done/total)+'%'; bar();
   G.duel=new Duel({armour:G.armour,cam,demon:f,verses:f.verses,tier:f.tier,diff,known:f.known,hud:{
     verse(v,w,i){ $('ref').textContent=v.ref; $('words').innerHTML=w.map((x,j)=>j<i?(j===i-1?`<em>${esc(x)}</em>`:esc(x)):`<s>${'_'.repeat(Math.max(2,Math.min(6,x.length)))}</s>`).join(' '); },
@@ -157,7 +157,7 @@ function step(dt){ clock+=dt; const live=['walk','duel','fallen','title','fade',
     else if(D.spots.G&&!D.gateOpen&&P.distanceTo(D.spots.G)<2.1){ if(foes.some(f=>!f.dead&&f.key!=='satan')){ if(!(G.nag>clock)){ G.nag=clock+3; say('Sealed, while his servants stand'); } } else gate(); }
     else if(D.spots.E&&P.distanceTo(D.spots.E)<1.5) descend();
     if(G.mode==='walk') for(const f of foes) if(!f.dead){ const d=P.distanceTo(f.g.position); if(d<(f.key==='satan'?13:8)&&D.sees(P,f.g.position)){ begin(f); break; } } }
-  if(['duel','fallen'].includes(G.mode)&&G.duel){ const f=G.duel.demon; if(G.mode==='duel'){ G.duel.update(dt,clock); if(!G.duel.drawn||G.duel.intro>0){ const near=f.key==='satan'?7.6:4.6; f.dist+=(near-f.dist)*Math.min(1,dt*2.6); G.duel.start=Math.max(near,f.dist); } } else f.c.want.laugh=1; f.g.position.x=P.x+Math.sin(f.dir)*f.dist; f.g.position.z=P.z+Math.cos(f.dir)*f.dist; f.g.rotation.y=f.dir+Math.PI; if(f.key==='satan'){ f.c.group.position.y+=(0-f.c.group.position.y)*Math.min(1,dt*2); f.c.group.position.z*=1-Math.min(1,dt*2); } const h=f.c.headHeight(); yaw+=wrap(f.dir+Math.PI-yaw)*Math.min(1,dt*6); const want=Math.max(-.25,Math.min(.35,Math.atan2(h*.62-1.62,f.dist)+(cam.aspect<1?-.02:-.03))); pitch+=(want-pitch)*Math.min(1,dt*5); }
+  if(['duel','fallen'].includes(G.mode)&&G.duel){ const f=G.duel.demon; if(G.mode==='duel'){ G.duel.update(dt,clock); if(!G.duel.drawn||G.duel.intro>0){ const a=f.arena, k=Math.min(1,dt*4.5), fx=f.g.position.x, fz=f.g.position.z; P.x+=(a.x-P.x)*k; P.z+=(a.z-P.z)*k; const x=fx+(a.x+Math.sin(a.dir)*f.near-fx)*k-P.x, z=fz+(a.z+Math.cos(a.dir)*f.near-fz)*k-P.z; f.dist=Math.hypot(x,z); f.dir=Math.atan2(x,z); G.duel.start=f.near; } } else f.c.want.laugh=1; f.g.position.x=P.x+Math.sin(f.dir)*f.dist; f.g.position.z=P.z+Math.cos(f.dir)*f.dist; f.g.rotation.y=f.dir+Math.PI; if(f.key==='satan'){ f.c.group.position.y+=(0-f.c.group.position.y)*Math.min(1,dt*2); f.c.group.position.z*=1-Math.min(1,dt*2); } const h=f.c.headHeight(); yaw+=wrap(f.dir+Math.PI-yaw)*Math.min(1,dt*6); const want=Math.max(-.25,Math.min(.35,Math.atan2(h*.62-1.62,f.dist)+(cam.aspect<1?-.02:-.03))); pitch+=(want-pitch)*Math.min(1,dt*5); }
   if(live) for(const f of foes){ if(!f.dead||!f.c.gone) f.c.update(dt); else f.g.visible=false; }
   { const f=G.duel?.demon||(G.mode==='title'?foes[0]:null); foeLight.intensity+=((f&&!f.dead?(f.key==='satan'?34:15):0)-foeLight.intensity)*Math.min(1,dt*4); if(f){ A.set(P.x-f.g.position.x,0,P.z-f.g.position.z).normalize(); const o=f.key==='satan'?2.3:1.35; foeLight.position.set(f.g.position.x+A.x*o-A.z*.9,f.c.headHeight()*1.02+.25,f.g.position.z+A.z*o+A.x*.9); } }
   shake=Math.max(0,shake-dt*2.2); hurt=Math.max(0,hurt-dt*1.6); { const d=G.mode==='duel'&&G.duel?.drawn&&!G.duel.over?Math.max(0,1-(G.duel.demon.dist-1.75)/2):0; $('hurt').style.opacity=Math.max(hurt,d*(.45+.2*Math.sin(clock*9))); }
@@ -167,7 +167,7 @@ function step(dt){ clock+=dt; const live=['walk','duel','fallen','title','fade',
   slash.visible=k<1; slashM.uniforms.k.value=u; slash.position.set(0,.05,-1.5); slash.scale.x=swingDir; slash.rotation.z=.5*-swingDir; blade.emissiveIntensity=.04+(G.armour.has('spirit')?.22:0)+glow*1.6+Math.min(1,(G.duel?.combo||0)/14)*.55;
   // Thy word is a lamp unto my feet: every verse spoken widens the light
   lamp.intensity=(G.mode==='title'?16:7)+G.lamp*1.5+Math.sin(clock*9)*.25; lamp.distance=11+G.lamp*1.2;
-  A.copy(cam.position); D.update(dt,A); marks.update(dt,A,clock); pool.update(dt,D.torches,A,clock); spark.update(dt); if((miniT-=dt)<0){ miniT=.07; D.reveal(P); mini(); }
+  A.copy(cam.position); D.update(dt,A); marks.update(dt,A,clock); pool.update(dt,D.torches,A,clock,(a,b)=>D.sees(a,b)); spark.update(dt); if((miniT-=dt)<0){ miniT=.07; D.reveal(P); mini(); }
 }
 function draw(){ quality.bloom?comp.render():R.render(scene,cam); }
 let last=0; function loop(t){ requestAnimationFrame(loop); const raw=(t-last)/1000; last=t; if(document.hidden||raw>1) return; if(G.mode!=='pause') step(Math.min(.05,raw)); draw();

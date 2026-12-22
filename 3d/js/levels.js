@@ -41,7 +41,7 @@ export const DEPTHS = [
     '##############E##',
     '#################'] },
   { name:'The Bottomless Pit', sub:'Revelation 9', demons:['bladefiend','shadowdervish','satan'], armour:['salvation','spirit'], tiers:[3,4,'boss'], face:Math.PI,
-    tint:0xa8857a, fog:0x0e0403, torch:0xff6a2a, bones:true, map:[
+    glow:'4.4', tint:0xa8857a, fog:0x0e0403, torch:0xff6a2a, bones:true, map:[
     '###################',
     '#.Sa############B##',
     '#...####...#####.##',

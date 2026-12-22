@@ -38,17 +38,19 @@ export class Dungeon {
       DIRS.forEach(([dx,dz],d)=>{ const o=this.at(x+dx,z+dz), nx=X+dx*c2, nz=Z+dz*c2, rx=-dz, rz=dx; // r = along-wall, right-handed when seen from inside
         const face=(y0,y1,q=W)=>q.add([nx-rx*c2,y0,nz-rz*c2],[nx+rx*c2,y0,nz+rz*c2],[nx+rx*c2,y1,nz+rz*c2],[nx-rx*c2,y1,nz-rz*c2],[-dx,0,-dz],uvw(y1-y0));
         if(o==='#'){ face(lava?-.5:0,H); const open=(a,b)=>this.at(a,b)!=='#';
-          if(!lava && !'GE'.includes(ch) && (x*7+z*13+d*5)%(high&&ch===','?2:4)===0 && !(open(x+dx+rx,z+dz+rz)&&open(x+dx-rx,z+dz-rz))) this.torch(nx-dx*.16,ch===','?2.6:2.05,nz-dz*.16,Math.atan2(-dx,-dz)); }
+          if(!lava && !'GE'.includes(ch) && (k=>k%4===0||k%(high&&ch===','?2:3)===0)(x*7+z*13+d*5) && !(open(x+dx+rx,z+dz+rz)&&open(x+dx-rx,z+dz-rz))) this.torch(nx-dx*.16,ch===','?2.6:2.05,nz-dz*.16,Math.atan2(-dx,-dz)); }
         else { const oh=this.height(x+dx,z+dz); if(oh<H) face(oh,H); if(lava&&o!=='~') face(-.5,0); }
       });
       const side=(a,b)=>this.at(a,b)==='#';
       if(ch!=='~' && side(x-1,z)&&side(x+1,z) && (z%2===0||'GE'.includes(ch))) arches.push([X,Z,0,H]); else if(ch!=='~' && side(x,z-1)&&side(x,z+1)&&x%2===0) arches.push([X,Z,Math.PI/2,H]);
       if(ch==='P') this.pillar(X,Z,H,mw);
+      // a standing fire in the corners of the rooms
+      if(ch==='.') for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]) if(side(x+a,z)&&side(x,z+b)&&!side(x-a,z)&&!side(x,z-b)&&!side(x-a,z-b)){ this.brazier(X+a*.95,Z+b*.95); break; }
       if('.,'.includes(ch) && R()<.5) this.rubble(X,Z,R,mw,def.bones);
     }
     this.group.add(W.mesh(mw),F.mesh(mf),C.mesh(mc)); if(L.p.length) this.group.add(L.mesh(ml));
     if(arches.length){ const a=new THREE.InstancedMesh(archGeometry(LOW),mw,arches.length), m=new THREE.Matrix4(); arches.forEach(([X,Z,r],i)=>a.setMatrixAt(i,m.makeRotationY(r).setPosition(X,0,Z))); a.frustumCulled=false; this.group.add(a); }
-    this.torchMeshes(); this.motes(high?0xff7a30:0xffc98a, high);
+    this.bake([mw,mc,mf]); this.torchMeshes(); this.motes(high?0xff7a30:0xffc98a, high);
     if(high) for(const z of [12,15]) for(const x of [6.5,15.5]) this.torches.push({p:new THREE.Vector3(x*CELL,1.0,z*CELL),c:0xff4210,i:26,d:15});
     if(this.spots.G) this.gate(this.spots.G); if(this.spots.o) this.oil(this.spots.o); if(this.spots.E) this.descent(this.spots.E); if(this.spots['3']) this.throne(this.spots['3'],mw);
     this.relics=[]; 'AB'.split('').forEach((c,i)=>{ const k=def.armour[i]; if(this.spots[c]&&!owned.has(k)) this.relic(k,this.spots[c]); });
@@ -66,11 +68,44 @@ export class Dungeon {
   }
   sees(a,b){ const d=Math.hypot(b.x-a.x,b.z-a.z), n=Math.ceil(d/.4); for(let i=1;i<n;i++){ const t=i/n; const c=this.at(Math.round((a.x+(b.x-a.x)*t)/CELL),Math.round((a.z+(b.z-a.z)*t)/CELL)); if(c==='#'||(c==='G'&&!this.gateOpen)) return false; } return true; }
   clear(p,dx,dz,max){ let d=0; while(d<max&&!this.blocked(p.x+dx*(d+.7),p.z+dz*(d+.7))) d+=.2; return d; }
+  // Where to stand for a fight: the nearest spot and facing with open floor all
+  // the way to the demon, so he is never set (or driven back) inside a wall.
+  roomy(x,z,r){ for(let i=0;i<8;i++) if(this.blocked(x+Math.cos(i*Math.PI/4)*r,z+Math.sin(i*Math.PI/4)*r)) return false; return !this.solids.some(s=>Math.hypot(x-s.x,z-s.z)<s.r+r*.7); }
+  arena(p,foe,near,wide){ const was=Math.atan2(foe.x-p.x,foe.z-p.z), spots=[]; let best=null;
+    for(let i=-8;i<9;i++) for(let j=-8;j<9;j++){ const x=p.x+i*.4,z=p.z+j*.4,m=Math.hypot(i,j)*.4; if(m<=3.2) spots.push([m,x,z]); }
+    spots.sort((a,b)=>a[0]-b[0]);
+    for(const w of [wide,wide*.75]){ for(const [m,x,z] of spots){ if(best&&m>=best.cost) break; if(m&&(!this.roomy(x,z,.6)||!this.sees(p,{x,z}))) continue;
+        for(let k=0;k<48;k++){ const dir=was+k*Math.PI/24, turn=Math.abs(Math.atan2(Math.sin(dir-was),Math.cos(dir-was))), cost=m+turn*1.3; if(best&&cost>=best.cost) continue; const sx=Math.sin(dir),sz=Math.cos(dir); let ok=true;
+          for(let t=near+.3;ok&&t>.8;t-=.2) ok=this.roomy(x+sx*t,z+sz*t,.4+(w-.4)*Math.min(1,t/near)); if(ok&&this.sees(foe,{x:x+sx*near,z:z+sz*near})) best={x,z,dir,cost}; } }
+      if(best) return best; }
+    return {x:p.x,z:p.z,dir:was,cost:-1}; }
   reveal(p){ const [x,z]=this.cell(p); for(let j=-2;j<3;j++)for(let i=-2;i<3;i++) if(this.at(x+i,z+j)!=='#'&&this.sees(p,{x:(x+i)*CELL,z:(z+j)*CELL})) this.seen[(z+j)*this.w+x+i]=1; }
 
   // --- props
   flame(x,y,z,s){ const f=new THREE.Sprite(new THREE.SpriteMaterial({map:flameT,color:0xffffff,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true})); f.position.set(x,y,z); f.center.set(.5,.22); f.userData={s,o:Math.random()*9}; this.flames.push(f); this.group.add(f); return f; }
-  torch(x,y,z,r){ this.torches.push({p:new THREE.Vector3(x+Math.sin(r)*.35,y+.35,z+Math.cos(r)*.35),c:this.def.torch,i:15,d:11,x,y,z,r,wall:true}); this.flame(x+Math.sin(r)*.13,y+.22,z+Math.cos(r)*.13,.85); }
+  torch(x,y,z,r){ this.torches.push({p:new THREE.Vector3(x+Math.sin(r)*.35,y+.35,z+Math.cos(r)*.35),c:this.def.torch,i:15,d:11,fire:1,x,y,z,r,wall:true}); this.flame(x+Math.sin(r)*.13,y+.22,z+Math.cos(r)*.13,.85); }
+  // Phones can only run a few live lights, so the glow of every fixed fire is
+  // worked out once, on a grid seen from above, and painted onto the stone.
+  bake(mats){ const N=6,w=this.w*N,h=this.h*N,px=new Uint8Array(w*h*4),src=this.torches.filter(t=>t.fire),R=10.5,col=new THREE.Color();
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){ const x=((i+.5)/N-.5)*CELL,z=((j+.5)/N-.5)*CELL; if(this.at(Math.round(x/CELL),Math.round(z/CELL))==='#') continue; let r=0,g=0,b=0;
+      for(const s of src){ const d=Math.hypot(s.p.x-x,s.p.z-z); if(d>R||!this.sees({x,z},s.p)) continue; const f=s.fire*(1-d/R)**2/(1+d*d*.10); col.set(s.c); r+=col.r*f; g+=col.g*f; b+=col.b*f; }
+      const o=(j*w+i)*4; px[o]=Math.min(255,r*80); px[o+1]=Math.min(255,g*80); px[o+2]=Math.min(255,b*80); px[o+3]=255; }
+    // bleed one texel into the stone so walls do not pick up a dark edge
+    const src2=px.slice(); for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){ const o=(j*w+i)*4; if(src2[o+3]) continue; let n=0,c=[0,0,0]; for(let a=-1;a<2;a++)for(let e=-1;e<2;e++){ const q=((j+a)*w+i+e)*4; if(src2[q+3]){ n++; c[0]+=src2[q]; c[1]+=src2[q+1]; c[2]+=src2[q+2]; } } if(n) for(let k=0;k<3;k++) px[o+k]=c[k]/n; }
+    const t=this.glow=new THREE.DataTexture(px,w,h); t.minFilter=t.magFilter=THREE.LinearFilter; t.needsUpdate=true; const size=new THREE.Vector2(this.w*CELL,this.h*CELL);
+    for(const m of mats){ m.onBeforeCompile=s=>{ s.uniforms.uGlow={value:t}; s.uniforms.uSize={value:size};
+        s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vGp,vGn;').replace('#include <project_vertex>',`#include <project_vertex>
+          vec4 gp=vec4(transformed,1.); vec3 gn=normal;
+          #ifdef USE_INSTANCING
+            gp=instanceMatrix*gp; gn=mat3(instanceMatrix)*gn;
+          #endif
+          vGp=(modelMatrix*gp).xyz; vGn=normalize(mat3(modelMatrix)*gn);`);
+        s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vGp,vGn; uniform sampler2D uGlow; uniform vec2 uSize;').replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+          { vec3 q=vGp+vGn*.3; vec3 l=texture2D(uGlow,(q.xz+${(CELL/2).toFixed(1)})/uSize).rgb;
+            float high=mix(1.,.45,smoothstep(2.2,4.5,vGp.y))*(vGn.y>.5?1.7:1.), grain=.65+.35*dot(normal,normalize(vNormal));
+            totalEmissiveRadiance+=diffuseColor.rgb*l*high*grain*GLOW; }`.replace('GLOW',this.def.glow||'6.5')); }; m.customProgramCacheKey=()=>'glow'+(this.def.glow||''); } }
+  brazier(x,z){ const m=this.iron??=new THREE.MeshStandardMaterial({color:0x3a2c22,roughness:.5,metalness:.6}), c=(a,b,h,n,y)=>new THREE.CylinderGeometry(a,b,h,n).translate(0,y,0);
+    this.bowl??=THREE.mergeGeometries([c(.27,.12,.22,10,.86),c(.035,.05,.78,6,.39),c(.10,.25,.08,8,.04)]); const g=new THREE.Mesh(this.bowl,m); g.position.set(x,0,z); this.group.add(g); this.flame(x,1.0,z,1.15); this.solids.push({x,z,r:.27}); this.torches.push({p:new THREE.Vector3(x,1.55,z),c:this.def.torch,i:20,d:13,fire:1.5}); }
   torchMeshes(){ const l=this.torches.filter(t=>t.wall); if(!l.length) return; const iron=new THREE.MeshStandardMaterial({color:0x2a2320,roughness:.5,metalness:.7}); const cup=new THREE.CylinderGeometry(.10,.045,.20,8), arm=new THREE.CylinderGeometry(.022,.022,.5,6); arm.translate(0,-.28,0);
     for(const g of [cup,arm]){ const m=new THREE.InstancedMesh(g,iron,l.length), q=new THREE.Object3D(); l.forEach((t,i)=>{ q.position.set(t.x+Math.sin(t.r)*.10,t.y+.08,t.z+Math.cos(t.r)*.10); q.rotation.set(0,t.r,0); q.rotateX(.28); q.updateMatrix(); m.setMatrixAt(i,q.matrix); }); m.frustumCulled=false; this.group.add(m); } }
   pillar(X,Z,H,mat){ const pts=[[.62,0],[.62,.25],[.48,.38],[.42,.5],[.38,H*.5],[.42,H-.7],[.55,H-.45],[.7,H-.2],[.7,H]].map(a=>new THREE.Vector2(...a)); const g=new THREE.LatheGeometry(pts,10), uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i),g.attributes.position.getY(i)/3); const m=new THREE.Mesh(g,mat); m.position.set(X,0,Z); this.group.add(m); this.solids.push({x:X,z:Z,r:.55}); }
@@ -102,13 +137,13 @@ export class Dungeon {
     for(const r of this.relics){ r.m.rotation.y=t*.8; r.m.position.y=1.38+Math.sin(t*1.6)*.05; }
     if(this.halo){ this.halo.rotation.z=t*.12; this.halo.material.opacity=.75+.2*Math.sin(t*1.7); }
     if(this.gateMesh&&this.gateOpen&&this.gateLift<1){ this.gateLift=Math.min(1,this.gateLift+dt*.45); this.gateMesh.position.y=LOW/2+this.gateLift*(LOW-.15); this.crossM.emissiveIntensity=2.5; } }
-  dispose(){ this.group.traverse(o=>{ o.geometry?.dispose(); if(o.isInstancedMesh) o.dispose(); }); this.group.removeFromParent(); }
+  dispose(){ this.glow?.dispose(); this.group.traverse(o=>{ o.geometry?.dispose(); if(o.isInstancedMesh) o.dispose(); }); this.group.removeFromParent(); }
 }
 
 // A handful of real lights, always lent to the nearest flames.
 export class LightPool {
   constructor(scene,n){ this.l=[]; for(let i=0;i<n;i++){ const p=new THREE.PointLight(0xffffff,0,10,1.7); scene.add(p); this.l.push({p,src:null,k:0}); } }
-  update(dt,src,cam,t){ const near=src.map(s=>[s,s.p.distanceToSquared(cam)]).sort((a,b)=>a[1]-b[1]).slice(0,this.l.length).map(a=>a[0]); const free=near.filter(s=>!this.l.some(l=>l.src===s));
+  update(dt,src,cam,t,sees=()=>true){ const near=src.map(s=>{ const d=s.p.distanceToSquared(cam); return [s,d<200&&!sees(cam,s.p)?d+200:d]; }).sort((a,b)=>a[1]-b[1]).slice(0,this.l.length).map(a=>a[0]); const free=near.filter(s=>!this.l.some(l=>l.src===s));
     for(const l of this.l){ if(!near.includes(l.src)){ l.k-=dt*4; if(l.k<=0||!l.src){ l.k=0; l.src=free.shift()||null; if(l.src){ l.p.position.copy(l.src.p); l.p.color.set(l.src.c); l.p.distance=l.src.d; } } } else l.k=Math.min(1,l.k+dt*4);
       const o=l.src?l.src.p.x*3+l.src.p.z:0; l.p.intensity=l.src?l.src.i*l.k*(1+.12*Math.sin(t*11+o)+.08*Math.sin(t*19+o*2)):0; } }
   reset(){ this.l.forEach(l=>{ l.src=null; l.k=0; l.p.intensity=0; }); }
