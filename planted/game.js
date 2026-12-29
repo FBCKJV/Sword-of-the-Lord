@@ -18,7 +18,7 @@ const todays=()=>ALL[(dayNo()*37)%ALL.length][0];
 let news=-1; // a theme that has just opened, until it is announced
 function water(ref,up){ const n=Math.min(4,stage(ref)+(up?1:0)); S.v[ref]={s:Math.max(1,n),t:Date.now()}; while(S.open<LISTS.length-1&&LISTS[S.open].verses.every(v=>stage(v[0]))) news=++S.open; const d=dayNo(); if(S.last!==d){ S.streak=S.last===d-1?S.streak+1:1; S.last=d; } save(); }
 const STAGES=['Seed','Sprout','Sapling','Young tree','Full tree'];
-const TASK=['Follow the words','First letters to help','From memory, with strays','Only first letters on the tiles','Only first letters on the tiles'];
+const TASK=['Follow the words','First letters to help','Watch for false words','First letters, and more false ones','First letters, and a full field of false ones'];
 
 const doneToday=ref=>S.v[ref]&&new Date(S.v[ref].t).toDateString()===new Date().toDateString();
 // What to offer after a verse: thirsty ones, then any not played today, then on to the next list.
@@ -84,14 +84,14 @@ const stageOn=(beat)=>{ $('home').hidden=true; $('sheet').hidden=true; $('play')
 
 // The verse at the top. help 0: all shown, 1: first letters, 2: blanks.
 function showVerse(ws,i,help){ $('verse').className=ws.length>24?'long':''; $('verse').innerHTML=ws.map((w,k)=>k<i?(k===i-1?`<em>${esc(w)}</em>`:`<span>${esc(w)}</span>`):help===0?`<s class="${k===i?'now':''}">${esc(w)}</s>`:help===1?`<s class="${k===i?'now':''}">${esc(w.replace(/[A-Za-z]+/,m=>m[0]+'_'.repeat(Math.min(5,m.length-1))))}</s>`:`<s class="gap ${k===i?'now':''}">${esc(w.slice(0,6))}</s>`).join(''); }
-function fit(el,w,max=21){ const n=el.textContent.length; el.style.fontSize=Math.max(12.5,Math.min(max,(w-10)/(n*.57)))+'px'; }
+function fit(el,w,max=21){ const n=el.textContent.length; el.style.fontSize=Math.max(9.5,Math.min(max,(w-10)/(n*.57)))+'px'; }
 
 // --- Verse Trail
 // Long verses are walked in parts, broken where the punctuation breaks them.
 function parts(ws){ const n=Math.ceil(ws.length/16); if(n<2) return [[0,ws.length]]; const cut=[0]; for(let p=1;p<n;p++){ const want=ws.length*p/n; let best=Math.round(want), bs=1e9; for(let i=cut.at(-1)+4;i<ws.length-3;i++){ const c=Math.abs(i-want)-(/[;:.?!]$/.test(ws[i-1])?3.5:/,$/.test(ws[i-1])?2.5:0); if(c<bs&&i-cut.at(-1)<=18){ bs=c; best=i; } } cut.push(best); } cut.push(ws.length); return cut.slice(1).map((e,i)=>[cut[i],e]); }
 // Lays the words out many times and keeps the board with the most turns and the
 // most later words lying temptingly beside the finger.
-function layPath(ws,C,R,tries=300){ const N=ws.length, key=ws.map(norm), cells=C*R, near=[]; let best=null, top=-1, spare=null;
+function layPath(ws,C,R,tries=300,letters=false){ const N=ws.length, key=ws.map(w=>letters?norm(w)[0]:norm(w)), cells=C*R, near=[]; let best=null, top=-1, spare=null;
   for(let c=0;c<cells;c++){ const x=c%C, y=(c/C)|0, o=near[c]=[]; if(x) o.push(c-1); if(x<C-1) o.push(c+1); if(y) o.push(c-C); if(y<R-1) o.push(c+C); }
   const used=new Array(cells);
   for(let t=0;t<tries||(!best&&t<400);t++){ used.fill(-1); let at=Math.floor(Math.random()*cells); const path=[at]; used[at]=0;
@@ -102,9 +102,12 @@ function layPath(ws,C,R,tries=300){ const N=ws.length, key=ws.map(norm), cells=C
   return best||spare; }
 function trail(ref){ wake(); if(G?.kind!=='trail') tune(); G?.end?.(); const st=stage(ref), ws=words(ref), ps=parts(ws), g=G={kind:'trail',ref,st,ws,slips:0,part:0,i:0}; stageOn(false); $('ref').textContent=ref; $('right').textContent=''; $('foot').innerHTML='<button id="hint">Show me the next word</button>'; $('hint').onclick=()=>{ const c=g.path[g.i-g.from], t=g.tiles[c]; if(!t) return; t.classList.remove('hint'); void t.offsetWidth; t.classList.add('hint'); if(g.st>0) g.slips++; };
   g.ro=new ResizeObserver(()=>{ if(g.cells) place(g); }); g.ro.observe($('board')); g.end=()=>g.ro.disconnect(); layPart(g,ps); }
-function layPart(g,ps){ const [a,b]=ps[g.part], ws=g.ws.slice(a,b), n=ws.length, C=n<=4?2:n<=9?3:4, spare=g.st>=2?2:n>6?1:0, R=Math.max(2,Math.ceil((n+spare)/C)); let p=null, r=R; while(!(p=layPath(ws,C,r,[60,200,600,1000,1000][g.st]))) r++;
+// The field widens as a tree grows. From the third stage the extra squares hold
+// false words; first-letter tiles are small enough for a fifth column.
+const gridFor=(n,st)=>{ const C=(n<=4?2:n<=9?3:4)+(st>=3?1:0), spare=st>=2?[0,0,4,6,9][st]:n>6?1:0; return {C,R:Math.max(2,Math.min(Math.max(6,Math.ceil(n/C)),Math.ceil((n+spare)/C)))}; };
+function layPart(g,ps){ const [a,b]=ps[g.part], ws=g.ws.slice(a,b), n=ws.length, {C,R}=gridFor(n,g.st); let p=null, r=R; while(!(p=layPath(ws,C,r,[60,200,600,1000,1000][g.st],g.st>=3))) r++;
   Object.assign(g,{ps,from:a,to:b,C,R:r,path:p,i:a}); $('sub').textContent=TASK[g.st]+(ps.length>1?`. Part ${g.part+1} of ${ps.length}`:'');
-  const at={}; p.forEach((c,i)=>at[c]=ws[i]); const have=new Set(g.ws.map(norm)), stray=shuffle(ALL.flatMap(v=>v[1].split(/\s+/)).map(face).filter(w=>w.length<9&&!have.has(norm(w))));
+  const at={}; p.forEach((c,i)=>at[c]=ws[i]); const have=new Set(g.ws.map(norm)), near=LISTS[listOf(g.ref)].verses, pick=vs=>shuffle([...new Set(vs.flatMap(v=>v[1].split(/\s+/)).map(face).filter(w=>w.length<9&&norm(w)&&!have.has(norm(w))))]), stray=[...pick(ALL),...pick(near)]; // popped from the end, so false words come from the same theme first
   const B=$('board'); B.innerHTML='<svg><polyline fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/></svg>'; g.tiles={}; g.cells=[];
   for(let c=0;c<C*r;c++){ let w=at[c]&&face(at[c]); const real=!!w; if(!w&&g.st>=2) w=stray.pop(); let el; if(w){ el=document.createElement('button'); el.className='t'; el.textContent=g.st>=3?w[0].toUpperCase():w; if(g.st<3) el.setAttribute('aria-label',w); el.dataset.c=c; g.tiles[c]=el; el.w=w; } else { el=document.createElement('div'); el.className='rock'; el.innerHTML=`<svg viewBox="0 0 40 40"><g fill="${FRUIT[c%4]}">${[0,72,144,216,288].map(d=>`<ellipse cx="20" cy="10" rx="6.500" ry="9" transform="rotate(${d} 20 20)"/>`).join('')}</g><circle cx="20" cy="20" r="6" fill="#fff"/></svg>`; } B.append(el); g.cells.push(el); }
   if(g.st<2) g.tiles[p[0]].classList.add('first'); say(g); place(g); }
@@ -115,7 +118,8 @@ function place(g){ const B=$('board'), W=B.clientWidth, H=B.clientHeight, gap=8,
 const line=g=>$('board').querySelector('polyline').setAttribute('points',g.path.slice(0,g.i-g.from).map(c=>g.pos[c].join()).join(' '));
 function step(g,c,tap){ if(g.lock||!g.tiles[c]||g.tiles[c].classList.contains('on')) return; const k=g.i-g.from, el=g.tiles[c], want=g.path[k];
   if(c!==want){ if(g.bad===c&&!tap) return; g.bad=c; const last=g.path[k-1]; // brushing a far tile is not a mistake
-    if(k===0&&!tap) return; if(k&&!tap&&Math.abs(c%g.C-last%g.C)+Math.abs((c/g.C|0)-(last/g.C|0))!==1) return; if(norm(el.w)===norm(g.ws[g.i])) return; g.slips++; el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); Music.slip(); navigator.vibrate?.(30); return; }
+    if(k===0&&!tap) return; if(k&&!tap&&Math.abs(c%g.C-last%g.C)+Math.abs((c/g.C|0)-(last/g.C|0))!==1) return; if(norm(el.w)===norm(g.ws[g.i])) return; if(g.st>=3&&norm(el.w)[0]===norm(g.ws[g.i])[0]){ el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); return; } // the right letter in the wrong square is not a mistake
+    g.slips++; el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); Music.slip(); navigator.vibrate?.(30); return; }
   g.bad=null; const hue=4+(k*(g.st?26:26))%330; el.dataset.bg=`hsl(${hue} 72% 42%)`; el.style.background=el.dataset.bg; el.className='t on'; el.textContent=el.w; fit(el,g.w); g.i++; Music.word(k); navigator.vibrate?.(8); line(g); say(g);
   if(g.i===g.to){ g.lock=true; const r=$('board').getBoundingClientRect(), a=$('app').getBoundingClientRect(), [x,y]=g.pos[c]; confetti(x+r.left-a.left,y+r.top-a.top,46); setTimeout(()=>{ if(G!==g) return; g.lock=false; if(++g.part<g.ps.length) layPart(g,g.ps); else ask(g); },g.part+1<g.ps.length?750:900); } }
 let drag=false; const B=$('board');
@@ -166,5 +170,5 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) Music.pau
 addEventListener('resize',()=>{ if(G?.kind==='beat'){ G.rows.forEach(r=>{ const n=r.el.children.length, tw=(B.clientWidth-16-8*(n-1))/n; [...r.el.children].forEach((t,i)=>{ t.style.left=8+i*(tw+8)+'px'; t.style.width=tw+'px'; }); }); } });
 home();
 if('serviceWorker' in navigator&&/(^|\.)fbckjv\.app$|^localhost$/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-if(location.hostname==='localhost') window.__p={round,hard,helpAt,after,water,LISTS,speeds,get G(){ return G; },S,home,trail,beat,parts,layPath,words,ALL,norm,face,stage,step};
+if(location.hostname==='localhost') window.__p={gridFor,round,hard,helpAt,after,water,LISTS,speeds,get G(){ return G; },S,home,trail,beat,parts,layPath,words,ALL,norm,face,stage,step};
 }
