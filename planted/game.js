@@ -134,5 +134,6 @@ function over(g){ g.over=true; cancelAnimationFrame(g.raf); const rec=g.score>(S
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) Music.pause(); else Music.resume(); });
 addEventListener('resize',()=>{ if(G?.kind==='beat'){ G.rows.forEach(r=>{ const n=r.el.children.length, tw=(B.clientWidth-16-8*(n-1))/n; [...r.el.children].forEach((t,i)=>{ t.style.left=8+i*(tw+8)+'px'; t.style.width=tw+'px'; }); }); } });
 home();
+if('serviceWorker' in navigator&&/(^|\.)fbckjv\.app$|^localhost$/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(location.hostname==='localhost') window.__p={get G(){ return G; },S,home,trail,beat,parts,layPath,words,ALL,norm,face,stage,step};
 }
