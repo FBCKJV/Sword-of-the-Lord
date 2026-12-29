@@ -6,7 +6,8 @@ const norm=w=>w.toLowerCase().replace(/[^a-z]/g,''), face=w=>w.replace(/^[^A-Za-
 const ALL=LISTS.flatMap(l=>l.verses), TEXT=Object.fromEntries(ALL), words=ref=>TEXT[ref].split(/\s+/);
 
 // --- what this phone remembers. v: { ref: {s: stage 0-4, t: last time} }
-const S=Object.assign({v:{},list:0,music:true,speed:'gentle',best:{},streak:0,last:''},(()=>{ try{ return JSON.parse(localStorage.getItem('planted'))||{}; }catch{ return {}; } })());
+const S=Object.assign({bag:[],mix:true,v:{},list:0,music:true,speed:'gentle',best:{},streak:0,last:''},(()=>{ try{ return JSON.parse(localStorage.getItem('planted'))||{}; }catch{ return {}; } })());
+if(location.hash.startsWith('#from-')){ try{ const o=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(6))))); for(const r in o.v) if(TEXT[r]&&(S.v[r]?.s||0)<=o.v[r].s) S.v[r]={s:Math.max(0,Math.min(4,o.v[r].s|0)),t:+o.v[r].t||0}; for(const k in o.best) if(+o.best[k]>(S.best[k]||0)) S.best[k]=+o.best[k]; if((o.streak|0)>S.streak){ S.streak=o.streak|0; S.last=+o.last||0; } }catch{} history.replaceState(null,'',location.pathname); }
 const save=()=>{ try{ localStorage.setItem('planted',JSON.stringify(S)); }catch{} };
 const DAY=864e5, WAIT=[1,3,7,30], stage=ref=>S.v[ref]?.s||0, due=ref=>stage(ref)>0&&Date.now()-S.v[ref].t>=WAIT[stage(ref)-1]*DAY;
 const dayNo=()=>{ const d=new Date(); return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY); };
@@ -14,6 +15,15 @@ const todays=()=>ALL[(dayNo()*37)%ALL.length][0];
 function water(ref,up){ const n=Math.min(4,stage(ref)+(up?1:0)); S.v[ref]={s:Math.max(1,n),t:Date.now()}; const d=dayNo(); if(S.last!==d){ S.streak=S.last===d-1?S.streak+1:1; S.last=d; } save(); }
 const STAGES=['Seed','Sprout','Sapling','Young tree','Full tree'];
 const TASK=['Follow the words','First letters to help','From memory, with strays','Only first letters on the tiles','Only first letters on the tiles'];
+
+const doneToday=ref=>S.v[ref]&&new Date(S.v[ref].t).toDateString()===new Date().toDateString();
+// What to offer after a verse: thirsty ones, then any not played today, then on to the next list.
+function after(ref){ for(let k=0;k<LISTS.length;k++){ const i=(S.list+k)%LISTS.length, v=LISTS[i].verses.map(x=>x[0]).filter(r=>r!==ref&&!doneToday(r)); if(v.length) return {i,ref:v.find(due)||v.reduce((a,b)=>stage(b)<stage(a)?b:a)}; } return {i:S.list,ref:ALL[Math.floor(Math.random()*ALL.length)][0]}; }
+// Verse Beat deals from a shuffled bag that is kept between runs, so nothing
+// comes round again until everything has. Each run opens with shorter verses.
+function deal(n){ if(!S.mix){ const v=LISTS[S.list].verses.map(x=>x[0]), i=S.turn=((S.turn||0)+1)%v.length; save(); return v[i]; }
+  const fill=()=>{ const have=new Set(S.bag); S.bag=[...S.bag,...shuffle(ALL.map(v=>v[0]).filter(r=>!have.has(r)))]; }; S.bag=S.bag.filter(r=>TEXT[r]); if(!S.bag.length) fill();
+  const len=x=>words(x).length, look=S.bag.slice(0,n<2?12:n<4?5:1), ref=look.reduce((a,b)=>len(b)<len(a)?b:a); S.bag.splice(S.bag.indexOf(ref),1); save(); return ref; }
 
 // --- drawing
 const FRUIT=['#ff5a4f','#ffb01f','#ff7ac0','#ffd23f'];
@@ -102,19 +112,19 @@ B.addEventListener('click',e=>{ if(e.detail===0&&G?.kind==='trail'){ const t=e.t
 // The reference matters too, so every verse ends by asking for it.
 function ask(g){ const book=g.ref.replace(/ \d.*/,''), o=[g.ref,...shuffle(ALL.map(v=>v[0]).filter(r=>r!==g.ref)).sort((a,b)=>(b.startsWith(book)?1:0)-(a.startsWith(book)?1:0)).slice(0,2)]; $('ref').textContent='Where is it written?'; const up=g.slips<=(g.st?3:99); let done=false;
   sheet(`<h2>Where is it written?</h2><p class="v">${esc(TEXT[g.ref])}</p><div class="two" style="grid-auto-flow:row;grid-template-columns:1fr">${shuffle(o).map(r=>`<button>${esc(r)}</button>`).join('')}</div>`,{button(b){ if(done) return; done=true; const ok=b.textContent===g.ref; $('sheet').querySelectorAll('button').forEach(x=>{ if(x.textContent===g.ref) x.classList.add('good'); }); if(!ok){ b.classList.add('bad'); Music.slip(); } else Music.word(4); setTimeout(()=>{ if(G===g) grown(g,up,ok); },ok?650:1700); }}); }
-function grown(g,up,ok){ const was=stage(g.ref); water(g.ref,up); const now=stage(g.ref), k=LISTS.flatMap(l=>l.verses.map((v,i)=>[v[0],i])).find(v=>v[0]===g.ref)[1]; $('ref').textContent=g.ref; Music.win(); const inList=LISTS[S.list].verses.some(v=>v[0]===g.ref), nx=nextRef(), other=inList&&nx!==g.ref?nx:LISTS[S.list].verses.map(v=>v[0]).find(r=>r!==g.ref);
+function grown(g,up,ok){ const was=stage(g.ref); water(g.ref,up); const now=stage(g.ref), k=LISTS.flatMap(l=>l.verses.map((v,i)=>[v[0],i])).find(v=>v[0]===g.ref)[1]; $('ref').textContent=g.ref; Music.win(); const nx=after(g.ref), other=nx.ref, onward=()=>{ S.list=nx.i; save(); trail(other); };
   const a=$('app').getBoundingClientRect(); confetti(a.width/2,a.height*.5,110);
-  sheet(`<div class="grow">${tree(now,k)}</div><h2>${now>was?(now===4?'A full tree!':'It grew!'):was===4?'Still standing':'Watered'}</h2><p>${g.slips?`${g.slips} slip${g.slips>1?'s':''}`:'Not one slip'}${ok?', and you knew where it is written':`. It is written in ${esc(g.ref)}`}.</p>${now===was&&was<4?'<small>Three slips or fewer makes it grow.</small>':''}<button class="big" id="go">${now===4?`Next: ${esc(other)}`:`Again, a little harder`}</button><div class="two">${now===4?'':`<button id="nx">Next: ${esc(other)}</button>`}<button id="hm">Orchard</button></div>`,{'#go':()=>trail(now===4?other:g.ref),'#nx':()=>trail(other),'#hm':()=>{ home(); }}); }
+  sheet(`<div class="grow">${tree(now,k)}</div><h2>${now>was?(now===4?'A full tree!':'It grew!'):was===4?'Still standing':'Watered'}</h2><p>${g.slips?`${g.slips} slip${g.slips>1?'s':''}`:'Not one slip'}${ok?', and you knew where it is written':`. It is written in ${esc(g.ref)}`}.</p>${now===was&&was<4?'<small>Three slips or fewer makes it grow.</small>':''}<button class="big" id="go">${now===4?`Next: ${esc(other)}`:`Again, a little harder`}</button><div class="two">${now===4?'':`<button id="nx">Next: ${esc(other)}</button>`}<button id="hm">Orchard</button></div>`,{'#go':()=>now===4?onward():trail(g.ref),'#nx':onward,'#hm':()=>{ home(); }}); }
 
 // --- Verse Beat
 const SPEED={ gentle:{n:'Gentle',bpm:66,up:1.03}, steady:{n:'Steady',bpm:88,up:1.045}, swift:{n:'Swift',bpm:112,up:1.06} };
-function speeds(){ wake(); sheet(`<h2>Verse Beat</h2><p>Words fall in rows. Tap the one that comes next in the verse, right on the white line if you can.</p><div class="two">${Object.entries(SPEED).map(([k,s])=>`<button class="sp ${k===S.speed?'sel':''}" data-k="${k}">${s.n}</button>`).join('')}</div><small id="bst"></small><button class="big violet" id="go">Play ${esc(LISTS[S.list].name)}</button><div class="two"><button id="hm">Orchard</button></div>`,{'.sp'(b){ S.speed=b.dataset.k; save(); speeds(); },'#go':()=>beat(),'#hm':home}); $('bst').textContent=S.best[S.speed]?`Best on ${SPEED[S.speed].n}: ${S.best[S.speed].toLocaleString()}`:'Three misses and the song ends.'; }
+function speeds(){ wake(); sheet(`<h2>Verse Beat</h2><p>Words fall in rows. Tap the one that comes next in the verse, right on the white line if you can.</p><div class="two">${Object.entries(SPEED).map(([k,s])=>`<button class="sp ${k===S.speed?'sel':''}" data-k="${k}">${s.n}</button>`).join('')}</div><div class="two"><button class="mx ${S.mix?'sel':''}" data-m="1">All verses, mixed</button><button class="mx ${S.mix?'':'sel'}" data-m="">${esc(LISTS[S.list].name)}</button></div><small id="bst"></small><button class="big violet" id="go">Play</button><div class="two"><button id="hm">Orchard</button></div>`,{'.sp'(b){ S.speed=b.dataset.k; save(); speeds(); },'.mx'(b){ S.mix=!!b.dataset.m; save(); speeds(); },'#go':()=>beat(),'#hm':home}); $('bst').textContent=S.best[S.speed]?`Best on ${SPEED[S.speed].n}: ${S.best[S.speed].toLocaleString()}`:'Three misses and the song ends.'; }
 let song=0;
-function beat(){ wake(); G?.end?.(); const v=LISTS[S.list].verses.map(x=>x[0]), first=v.indexOf(nextRef()), g=G={kind:'beat',refs:[...v.slice(first),...v.slice(0,first)],n:0,score:0,combo:0,top:0,life:3,sp:SPEED[S.speed],rows:[],cleared:[],over:false}; g.bpm=g.sp.bpm; stageOn(true); song=(song+1)%3; Music.hold=true; calmOn=false; Music.play([[1,0,2][song]],{tempo:g.bpm}); $('foot').textContent=Music.songs[[1,0,2][song]].name; g.end=()=>{ cancelAnimationFrame(g.raf); g.over=true; Music.hold=false; Music.tune(1); }; intro(g); loop(g); }
+function beat(){ wake(); G?.end?.(); const g=G={kind:'beat',n:0,score:0,combo:0,top:0,life:3,sp:SPEED[S.speed],rows:[],cleared:[],over:false}; g.bpm=g.sp.bpm; stageOn(true); song=(song+1)%3; Music.hold=true; calmOn=false; Music.play([[1,0,2][song]],{tempo:g.bpm}); $('foot').textContent=Music.songs[[1,0,2][song]].name; g.end=()=>{ cancelAnimationFrame(g.raf); g.over=true; Music.hold=false; Music.tune(1); }; intro(g); loop(g); }
 function stat(g){ $('right').innerHTML=`${g.score.toLocaleString()}<div class="hearts">${[1,2,3].map(i=>heart(i<=g.life)).join('')}</div>`; $('sub').textContent=g.combo>4?`${g.combo} in a row, score ×${mult(g)}`:g.sp.n; }
 const mult=g=>Math.min(5,1+Math.floor(g.combo/10));
 // Read it first, then play it.
-function intro(g){ const ref=g.refs[g.n%g.refs.length]; Object.assign(g,{ref,ws:words(ref),i:0,made:0,miss:0,rows:[],ready:true}); $('ref').textContent=ref; stat(g); $('board').innerHTML='<div class="line"></div>'; showVerse(g.ws,g.ws.length,0); $('verse').querySelectorAll('em').forEach(e=>e.style.animation='none');
+function intro(g){ const ref=deal(g.n); Object.assign(g,{ref,ws:words(ref),i:0,made:0,miss:0,rows:[],ready:true}); $('ref').textContent=ref; stat(g); $('board').innerHTML='<div class="line"></div>'; showVerse(g.ws,g.ws.length,0); $('verse').querySelectorAll('em').forEach(e=>e.style.animation='none');
   const b=document.createElement('button'); b.className='big'; b.textContent=g.n?'Read it, then tap for more':'Read it, then tap to start'; b.style.cssText='position:absolute;left:8%;width:84%;top:38%;z-index:3'; b.onpointerdown=e=>{ e.stopPropagation(); start(g,b); }; b.onclick=()=>start(g,b); $('board').append(b); }
 function start(g,b){ if(!g.ready) return; g.ready=false; b.remove(); wake(); g.row0=Math.ceil((Music.beat()+3)/2)*2; showVerse(g.ws,0,helpFor(g)); }
 const helpFor=g=>stage(g.ref)===0?0:stage(g.ref)<3?1:2;
@@ -135,5 +145,5 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) Music.pau
 addEventListener('resize',()=>{ if(G?.kind==='beat'){ G.rows.forEach(r=>{ const n=r.el.children.length, tw=(B.clientWidth-16-8*(n-1))/n; [...r.el.children].forEach((t,i)=>{ t.style.left=8+i*(tw+8)+'px'; t.style.width=tw+'px'; }); }); } });
 home();
 if('serviceWorker' in navigator&&/(^|\.)fbckjv\.app$|^localhost$/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-if(location.hostname==='localhost') window.__p={get G(){ return G; },S,home,trail,beat,parts,layPath,words,ALL,norm,face,stage,step};
+if(location.hostname==='localhost') window.__p={deal,after,get G(){ return G; },S,home,trail,beat,parts,layPath,words,ALL,norm,face,stage,step};
 }
