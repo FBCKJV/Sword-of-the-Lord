@@ -1,7 +1,8 @@
 // Made by build-verses.cjs from the KJV Bible app. KJV text, public domain.
 const LISTS = [
  {
-  "name": "Romans Road", "verses": [
+  "name": "Romans Road", "pack": 1,
+  "verses": [
    ["Romans 3:23", "For all have sinned, and come short of the glory of God;"],
    ["Romans 6:23", "For the wages of sin is death; but the gift of God is eternal life through Jesus Christ our Lord."],
    ["Romans 5:8", "But God commendeth his love toward us, in that, while we were yet sinners, Christ died for us."],
@@ -11,7 +12,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Salvation", "verses": [
+  "name": "Salvation", "pack": 1,
+  "verses": [
    ["John 3:16", "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life."],
    ["Acts 16:31", "And they said, Believe on the Lord Jesus Christ, and thou shalt be saved, and thy house."],
    ["Ephesians 2:8", "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God:"],
@@ -21,7 +23,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Christian Life", "verses": [
+  "name": "Christian Life", "pack": 1,
+  "verses": [
    ["Philippians 4:13", "I can do all things through Christ which strengtheneth me."],
    ["Proverbs 3:5", "Trust in the LORD with all thine heart; and lean not unto thine own understanding."],
    ["Proverbs 3:6", "In all thy ways acknowledge him, and he shall direct thy paths."],
@@ -35,7 +38,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Scripture & Prayer", "verses": [
+  "name": "Scripture & Prayer", "pack": 1,
+  "verses": [
    ["Psalm 119:105", "Thy word is a lamp unto my feet, and a light unto my path."],
    ["Psalm 119:11", "Thy word have I hid in mine heart, that I might not sin against thee."],
    ["2 Timothy 3:16", "All scripture is given by inspiration of God, and is profitable for doctrine, for reproof, for correction, for instruction in righteousness:"],
@@ -45,7 +49,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "The Great Commission", "verses": [
+  "name": "The Great Commission", "pack": 1,
+  "verses": [
    ["Matthew 28:19", "Go ye therefore, and teach all nations, baptizing them in the name of the Father, and of the Son, and of the Holy Ghost:"],
    ["Matthew 28:20", "Teaching them to observe all things whatsoever I have commanded you: and, lo, I am with you alway, even unto the end of the world. Amen."],
    ["Mark 16:15", "And he said unto them, Go ye into all the world, and preach the gospel to every creature."],
@@ -54,7 +59,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Beatitudes", "verses": [
+  "name": "Beatitudes", "pack": 2,
+  "verses": [
    ["Matthew 5:3", "Blessed are the poor in spirit: for theirs is the kingdom of heaven."],
    ["Matthew 5:4", "Blessed are they that mourn: for they shall be comforted."],
    ["Matthew 5:5", "Blessed are the meek: for they shall inherit the earth."],
@@ -64,7 +70,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Psalms", "verses": [
+  "name": "Psalms", "pack": 2,
+  "verses": [
    ["Psalm 1:1-2", "Blessed is the man that walketh not in the counsel of the ungodly, nor standeth in the way of sinners, nor sitteth in the seat of the scornful. But his delight is in the law of the LORD; and in his law doth he meditate day and night."],
    ["Psalm 23:4", "Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me; thy rod and thy staff they comfort me."],
    ["Psalm 27:4", "One thing have I desired of the LORD, that will I seek after; that I may dwell in the house of the LORD all the days of my life, to behold the beauty of the LORD, and to enquire in his temple."],
@@ -76,7 +83,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Proverbs", "verses": [
+  "name": "Proverbs", "pack": 2,
+  "verses": [
    ["Proverbs 1:7", "The fear of the LORD is the beginning of knowledge: but fools despise wisdom and instruction."],
    ["Proverbs 15:1", "A soft answer turneth away wrath: but grievous words stir up anger."],
    ["Proverbs 4:23", "Keep thy heart with all diligence; for out of it are the issues of life."],
@@ -86,20 +94,23 @@ const LISTS = [
   ]
  },
  {
-  "name": "Ecclesiastes", "verses": [
+  "name": "Ecclesiastes", "pack": 2,
+  "verses": [
    ["Ecclesiastes 3:1", "To every thing there is a season, and a time to every purpose under the heaven:"],
    ["Ecclesiastes 12:1", "Remember now thy Creator in the days of thy youth, while the evil days come not, nor the years draw nigh, when thou shalt say, I have no pleasure in them;"],
    ["Ecclesiastes 12:13", "Let us hear the conclusion of the whole matter: Fear God, and keep his commandments: for this is the whole duty of man."]
   ]
  },
  {
-  "name": "Song of Solomon", "verses": [
+  "name": "Song of Solomon", "pack": 2,
+  "verses": [
    ["Song of Solomon 2:4", "He brought me to the banqueting house, and his banner over me was love."],
    ["Song of Solomon 8:7", "Many waters cannot quench love, neither can the floods drown it: if a man would give all the substance of his house for love, it would utterly be contemned."]
   ]
  },
  {
-  "name": "Isaiah", "verses": [
+  "name": "Isaiah", "pack": 3,
+  "verses": [
    ["Isaiah 41:10", "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness."],
    ["Isaiah 53:5", "But he was wounded for our transgressions, he was bruised for our iniquities: the chastisement of our peace was upon him; and with his stripes we are healed."],
    ["Isaiah 53:6", "All we like sheep have gone astray; we have turned every one to his own way; and the LORD hath laid on him the iniquity of us all."],
@@ -109,7 +120,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Jeremiah & Lamentations", "verses": [
+  "name": "Jeremiah & Lamentations", "pack": 3,
+  "verses": [
    ["Jeremiah 29:11", "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end."],
    ["Jeremiah 33:3", "Call unto me, and I will answer thee, and shew thee great and mighty things, which thou knowest not."],
    ["Jeremiah 1:5", "Before I formed thee in the belly I knew thee; and before thou camest forth out of the womb I sanctified thee, and I ordained thee a prophet unto the nations."],
@@ -117,14 +129,16 @@ const LISTS = [
   ]
  },
  {
-  "name": "Daniel & Courage", "verses": [
+  "name": "Daniel & Courage", "pack": 3,
+  "verses": [
    ["Daniel 3:17-18", "If it be so, our God whom we serve is able to deliver us from the burning fiery furnace, and he will deliver us out of thine hand, O king. But if not, be it known unto thee, O king, that we will not serve thy gods, nor worship the golden image which thou hast set up."],
    ["Micah 6:8", "He hath shewed thee, O man, what is good; and what doth the LORD require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?"],
    ["Habakkuk 2:4", "Behold, his soul which is lifted up is not upright in him: but the just shall live by his faith."]
   ]
  },
  {
-  "name": "The Minor Prophets", "verses": [
+  "name": "The Minor Prophets", "pack": 3,
+  "verses": [
    ["Joel 2:28", "And it shall come to pass afterward, that I will pour out my spirit upon all flesh; and your sons and your daughters shall prophesy, your old men shall dream dreams, your young men shall see visions:"],
    ["Zephaniah 3:17", "The LORD thy God in the midst of thee is mighty; he will save, he will rejoice over thee with joy; he will rest in his love, he will joy over thee with singing."],
    ["Nahum 1:7", "The LORD is good, a strong hold in the day of trouble; and he knoweth them that trust in him."],
@@ -133,7 +147,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Praise & Thanksgiving", "verses": [
+  "name": "Praise & Thanksgiving", "pack": 4,
+  "verses": [
    ["Psalm 100:1-2", "Make a joyful noise unto the LORD, all ye lands. Serve the LORD with gladness: come before his presence with singing."],
    ["Psalm 103:1-2", "Bless the LORD, O my soul: and all that is within me, bless his holy name. Bless the LORD, O my soul, and forget not all his benefits:"],
    ["Psalm 95:1", "O come, let us sing unto the LORD: let us make a joyful noise to the rock of our salvation."],
@@ -142,7 +157,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Trust & Refuge", "verses": [
+  "name": "Trust & Refuge", "pack": 4,
+  "verses": [
    ["Psalm 46:1", "God is our refuge and strength, a very present help in trouble."],
    ["Psalm 62:1-2", "Truly my soul waiteth upon God: from him cometh my salvation. He only is my rock and my salvation; he is my defence; I shall not be greatly moved."],
    ["Psalm 27:1", "The LORD is my light and my salvation; whom shall I fear? the LORD is the strength of my life; of whom shall I be afraid?"],
@@ -151,7 +167,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "Comfort & Healing", "verses": [
+  "name": "Comfort & Healing", "pack": 4,
+  "verses": [
    ["Psalm 30:5", "For his anger endureth but a moment; in his favour is life: weeping may endure for a night, but joy cometh in the morning."],
    ["Psalm 34:18", "The LORD is nigh unto them that are of a broken heart; and saveth such as be of a contrite spirit."],
    ["Psalm 42:11", "Why art thou cast down, O my soul? and why art thou disquieted within me? hope thou in God: for I shall yet praise him, who is the health of my countenance, and my God."],
@@ -160,7 +177,8 @@ const LISTS = [
   ]
  },
  {
-  "name": "The Word & the Heart", "verses": [
+  "name": "The Word & the Heart", "pack": 4,
+  "verses": [
    ["Psalm 19:1", "The heavens declare the glory of God; and the firmament sheweth his handywork."],
    ["Psalm 19:14", "Let the words of my mouth, and the meditation of my heart, be acceptable in thy sight, O LORD, my strength, and my redeemer."],
    ["Psalm 37:4", "Delight thyself also in the LORD; and he shall give thee the desires of thine heart."],
