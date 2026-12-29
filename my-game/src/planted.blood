@@ -1,0 +1,128 @@
+/// The rules of Planted. Pure functions only: the page draws, this decides.
+namespace planted
+
+/// The largest board: 4 across and 8 down.
+pub const MAX_CELLS: u64 = 32
+const FREE: u8 = 255
+
+/// Marsaglia's xorshift32, so a board can be made again from its seed.
+@overflow(wrap)
+pub fn next_random(s: u32) -> u32 {
+    let x: u32 = s
+    x = x ^ (x << 13)
+    x = x ^ (x >> 17)
+    x = x ^ (x << 5)
+    x
+}
+
+/// The cell one step away (0 left, 1 right, 2 up, 3 down), or `.None` at the edge.
+pub fn neighbour(cell: u64, dir: u64, cols: u64, rows: u64) -> Option<u64> {
+    let x = cell % cols
+    let y = cell / cols
+    if dir == 0 && x > 0 { return .Some(cell - 1) }
+    if dir == 1 && x + 1 < cols { return .Some(cell + 1) }
+    if dir == 2 && y > 0 { return .Some(cell - cols) }
+    if dir == 3 && y + 1 < rows { return .Some(cell + cols) }
+    .None
+}
+
+fn open_around(used: [u8], cell: u64, cols: u64, rows: u64) -> u64 {
+    let n: u64 = 0
+    for d in 0..4 {
+        if neighbour(cell, d, cols, rows) is .Some(c) && used[c] == FREE { n += 1 }
+    }
+    n
+}
+
+pub struct Board { path: Vec<u8>, score: u64 }
+
+/// How good a finished path is to play, or `.None` when the same word lies two ways at once.
+/// Turns make a path winding; a later word lying beside the finger is a tempting wrong step.
+pub fn judge(ids: [u8], path: [u8], used: [u8], cols: u64, rows: u64) -> Option<u64> {
+    let score: u64 = 0
+    for i in 0..path.len() {
+        let here = path[i].to_u64()
+        if i + 1 < path.len() {
+            for d in 0..4 {
+                if neighbour(here, d, cols, rows) is .Some(c) && used[c] != FREE {
+                    let k = used[c].to_u64()
+                    if k > i + 1 {
+                        if ids[k] == ids[i + 1] { return .None }
+                        score += 2
+                    }
+                }
+            }
+            if i > 0 {
+                let before = path[i - 1].to_u64()
+                let after = path[i + 1].to_u64()
+                if before + after != here * 2 { score += 3 }
+            }
+        }
+    }
+    .Some(score)
+}
+
+/// Lays the words on the grid `tries` times and keeps the best board.
+/// `ids[i]` is the same for two places where the same word is spoken.
+pub fn lay(ids: [u8], cols: u64, rows: u64, seed: u32, tries: u32) -> Option<Board> {
+    let n = ids.len()
+    let cells = cols * rows
+    if n == 0 || cells == 0 || n > cells || cells > MAX_CELLS { return .None }
+    let rnd: u32 = if seed == 0 { 1 } else { seed }
+    let best: Vec<u8> = []
+    let best_score: u64 = 0
+    let found = false
+    let used: Vec<u8> = Vec.filled(cells, FREE)
+    let path: Vec<u8> = Vec.with_capacity(n)
+    for _t in 0..tries {
+        for c in 0..cells { used[c] = FREE }
+        path.clear()
+        rnd = next_random(rnd)
+        let at = rnd.to_u64() % cells
+        used[at] = 0
+        path.push(at.to_u8())
+        while path.len() < n {
+            let pick: u64 = cells
+            let least: u64 = 1000
+            for d in 0..4 {
+                if neighbour(at, d, cols, rows) is .Some(c) && used[c] == FREE {
+                    rnd = next_random(rnd)
+                    let cost = open_around(used, c, cols, rows) * 8 + rnd.to_u64() % 13
+                    if cost < least {
+                        least = cost
+                        pick = c
+                    }
+                }
+            }
+            if pick == cells { break }
+            used[pick] = path.len().to_u8()
+            path.push(pick.to_u8())
+            at = pick
+        }
+        if path.len() == n {
+            if judge(ids, path, used, cols, rows) is .Some(s) && (!found || s > best_score) {
+                found = true
+                best_score = s
+                best = path.clone()
+            }
+        }
+    }
+    if found { .Some(Board { path: best, score: best_score }) } else { .None }
+}
+
+/// Days a tree may wait for water at each stage of growth.
+pub fn wait_days(stage: u32) -> u32 {
+    match stage { 0 => 0, 1 => 1, 2 => 3, 3 => 7, _ => 30 }
+}
+
+/// A round with three slips or fewer grows the tree; any finished round keeps it alive.
+pub fn grow(stage: u32, slips: u32) -> u32 {
+    let next = if stage == 0 || slips <= 3 { stage + 1 } else { stage }
+    if next > 4 { 4 } else { next }
+}
+
+/// Points for one word in Verse Beat. `off` is the distance from the beat in thousandths.
+pub fn points(combo: u32, off: u32) -> u32 {
+    let times = if combo >= 40 { 5 } else { 1 + combo / 10 }
+    (if off < 380 { 20 } else { 10 }) * times
+}

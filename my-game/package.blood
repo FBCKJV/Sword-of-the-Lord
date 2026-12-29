@@ -1,0 +1,8 @@
+/// Planted: the rules of Verse Trail and Verse Beat, compiled to WebAssembly.
+Package {
+    name: "planted"
+    src: "src"
+    entry: "planted.root"
+    caps: []
+    ffi: Ffi { symbols: ["pg_*"] }
+}

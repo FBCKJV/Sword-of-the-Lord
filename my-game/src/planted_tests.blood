@@ -1,0 +1,62 @@
+namespace planted
+
+fn touching(a: u64, b: u64, cols: u64, rows: u64) -> bool {
+    for d in 0..4 {
+        if neighbour(a, d, cols, rows) is .Some(c) && c == b { return true }
+    }
+    false
+}
+
+test "every board can be walked, word by word, without crossing itself" (seed: u64, mut random: std.Tape) {
+    let n = 2 + random.pick(17)
+    let rows = (n + 3) / 4 + 1
+    let ids: Vec<u8> = []
+    for i in 0..n { ids.push(i.to_u8()) }
+    let assert .Some(b) = lay(ids, 4, rows, (seed % 1000000).to_u32() + 1, 200)
+    assert b.path.len() == n
+    for i in 1..n {
+        assert touching(b.path[i - 1].to_u64(), b.path[i].to_u64(), 4, rows)
+        for j in 0..i { assert b.path[i] != b.path[j] }
+    }
+}
+
+test "the same word is never one step away in two directions" (seed: u64, mut random: std.Tape) {
+    let ids: Vec<u8> = []
+    // Two words, each spoken twice, somewhere in a twelve-word verse.
+    for i in 0..12 { ids.push(i.to_u8()) }
+    ids[6 + random.pick(6)] = ids[random.pick(3)]
+    ids[6 + random.pick(6)] = ids[3 + random.pick(3)]
+    let assert .Some(b) = lay(ids, 4, 4, (seed % 1000000).to_u32() + 1, 2000)
+    let clashes: u64 = 0
+    for i in 0..11 {
+        for k in (i + 2)..12 {
+            if ids[k] == ids[i + 1] && touching(b.path[i].to_u64(), b.path[k].to_u64(), 4, 4) { clashes += 1 }
+        }
+    }
+    assert clashes == 0
+}
+
+test "looking longer never picks a worse board" {
+    let ids: Vec<u8> = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    let assert .Some(quick) = lay(ids, 4, 4, 77, 30)
+    let assert .Some(slow) = lay(ids, 4, 4, 77, 600)
+    assert slow.score >= quick.score
+}
+
+test "too many words for the grid is refused" {
+    let ids: Vec<u8> = [0, 1, 2, 3, 4]
+    assert lay(ids, 2, 2, 5, 50).is_none()
+}
+
+test "trees grow up to four and never shrink" {
+    for s in 0..5u32 {
+        for slips in 0..9u32 {
+            assert grow(s, slips) >= s && grow(s, slips) <= 4
+        }
+    }
+    assert grow(0, 9) == 1 && grow(2, 3) == 3 && grow(2, 4) == 2
+}
+
+test "a word on the beat is worth double" {
+    assert points(0, 0) == 20 && points(0, 500) == 10 && points(25, 0) == 60 && points(999, 0) == 100
+}

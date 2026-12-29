@@ -1,0 +1,28 @@
+/// What the page can call.
+namespace planted
+
+@export("pg_root")
+pub fn root() -> u8 { 1 }
+
+/// Five bits a cell, twelve cells a call: the page asks for part 0 and then part 1.
+/// Zero in the top bit means no board fits.
+@export("pg_lay")
+pub fn web_lay(ids: [u8], cols: u32, rows: u32, seed: u32, tries: u32, part: u32) -> u64 {
+    let .Some(b) = lay(ids, cols.to_u64(), rows.to_u64(), seed, tries) else { return 0 }
+    let out: u64 = 1
+    let from = part.to_u64() * 12
+    for i in 0..12u64 {
+        let v: u64 = if from + i < b.path.len() { b.path[from + i].to_u64() } else { 0 }
+        out = out * 32 + v
+    }
+    out
+}
+
+@export("pg_wait")
+pub fn web_wait(stage: u32) -> u32 { wait_days(stage) }
+
+@export("pg_grow")
+pub fn web_grow(stage: u32, slips: u32) -> u32 { grow(stage, slips) }
+
+@export("pg_points")
+pub fn web_points(combo: u32, off: u32) -> u32 { points(combo, off) }
