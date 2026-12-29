@@ -64,17 +64,20 @@ function fit(el,w,max=21){ const n=el.textContent.length; el.style.fontSize=Math
 // --- Verse Trail
 // Long verses are walked in parts, broken where the punctuation breaks them.
 function parts(ws){ const n=Math.ceil(ws.length/16); if(n<2) return [[0,ws.length]]; const cut=[0]; for(let p=1;p<n;p++){ const want=ws.length*p/n; let best=Math.round(want), bs=1e9; for(let i=cut.at(-1)+4;i<ws.length-3;i++){ const c=Math.abs(i-want)-(/[;:.?!]$/.test(ws[i-1])?3.5:/,$/.test(ws[i-1])?2.5:0); if(c<bs&&i-cut.at(-1)<=18){ bs=c; best=i; } } cut.push(best); } cut.push(ws.length); return cut.slice(1).map((e,i)=>[cut[i],e]); }
-function layPath(ws,C,R){ const N=ws.length, key=ws.map(norm); let fallback=null;
-  for(let tries=0;tries<400;tries++){ const used=new Array(C*R).fill(-1), path=[Math.floor(Math.random()*C*R)]; used[path[0]]=0;
-    const nb=c=>{ const x=c%C,y=(c/C)|0,o=[]; if(x) o.push(c-1); if(x<C-1) o.push(c+1); if(y) o.push(c-C); if(y<R-1) o.push(c+C); return o; };
-    while(path.length<N){ const o=nb(path.at(-1)).filter(c=>used[c]<0); if(!o.length) break; const free=c=>nb(c).filter(q=>used[q]<0).length; o.sort((a,b)=>free(a)-free(b)+(Math.random()-.5)*1.6); used[o[0]]=path.length; path.push(o[0]); }
-    if(path.length<N) continue; fallback=path;
-    // never two identical words both one step away
-    if(path.every((c,i)=>i===N-1||nb(c).every(q=>used[q]<=i+1||key[used[q]]!==key[i+1]))) return path; }
-  return fallback; }
+// Lays the words out many times and keeps the board with the most turns and the
+// most later words lying temptingly beside the finger.
+function layPath(ws,C,R,tries=300){ const N=ws.length, key=ws.map(norm), cells=C*R, near=[]; let best=null, top=-1, spare=null;
+  for(let c=0;c<cells;c++){ const x=c%C, y=(c/C)|0, o=near[c]=[]; if(x) o.push(c-1); if(x<C-1) o.push(c+1); if(y) o.push(c-C); if(y<R-1) o.push(c+C); }
+  const used=new Array(cells);
+  for(let t=0;t<tries||(!best&&t<400);t++){ used.fill(-1); let at=Math.floor(Math.random()*cells); const path=[at]; used[at]=0;
+    while(path.length<N){ let pick=-1, least=1e9; for(const c of near[at]) if(used[c]<0){ let open=0; for(const q of near[c]) if(used[q]<0) open++; const cost=open+Math.random()*1.6; if(cost<least){ least=cost; pick=c; } } if(pick<0) break; used[pick]=path.length; path.push(pick); at=pick; }
+    if(path.length<N) continue; spare=path; let score=0, ok=true;
+    for(let i=0;ok&&i<N-1;i++){ for(const c of near[path[i]]) if(used[c]>i+1){ if(key[used[c]]===key[i+1]){ ok=false; break; } score+=2; } if(i&&path[i-1]+path[i+1]!==path[i]*2) score+=3; } // the same word must never lie two ways at once
+    if(ok&&score>top){ top=score; best=path; } }
+  return best||spare; }
 function trail(ref){ wake(); if(G?.kind!=='trail') tune(); G?.end?.(); const st=stage(ref), ws=words(ref), ps=parts(ws), g=G={kind:'trail',ref,st,ws,slips:0,part:0,i:0}; stageOn(false); $('ref').textContent=ref; $('right').textContent=''; $('foot').innerHTML='<button id="hint">Show me the next word</button>'; $('hint').onclick=()=>{ const c=g.path[g.i-g.from], t=g.tiles[c]; if(!t) return; t.classList.remove('hint'); void t.offsetWidth; t.classList.add('hint'); if(g.st>0) g.slips++; };
   g.ro=new ResizeObserver(()=>{ if(g.cells) place(g); }); g.ro.observe($('board')); g.end=()=>g.ro.disconnect(); layPart(g,ps); }
-function layPart(g,ps){ const [a,b]=ps[g.part], ws=g.ws.slice(a,b), n=ws.length, C=n<=4?2:n<=9?3:4, spare=g.st>=2?2:n>6?1:0, R=Math.max(2,Math.ceil((n+spare)/C)); let p=null, r=R; while(!(p=layPath(ws,C,r))) r++;
+function layPart(g,ps){ const [a,b]=ps[g.part], ws=g.ws.slice(a,b), n=ws.length, C=n<=4?2:n<=9?3:4, spare=g.st>=2?2:n>6?1:0, R=Math.max(2,Math.ceil((n+spare)/C)); let p=null, r=R; while(!(p=layPath(ws,C,r,[60,200,600,1000,1000][g.st]))) r++;
   Object.assign(g,{ps,from:a,to:b,C,R:r,path:p,i:a}); $('sub').textContent=TASK[g.st]+(ps.length>1?`. Part ${g.part+1} of ${ps.length}`:'');
   const at={}; p.forEach((c,i)=>at[c]=ws[i]); const have=new Set(g.ws.map(norm)), stray=shuffle(ALL.flatMap(v=>v[1].split(/\s+/)).map(face).filter(w=>w.length<9&&!have.has(norm(w))));
   const B=$('board'); B.innerHTML='<svg><polyline fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/></svg>'; g.tiles={}; g.cells=[];
