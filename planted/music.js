@@ -48,7 +48,11 @@ const Music = (() => {
     // The tune falls silent on a miss and comes back with the next right word.
     tune(v){ if(tune) tune.gain.setTargetAtTime(v,ac.currentTime,.04); },
     // Effects are drawn from the chord sounding now, so they always agree with the hymn.
-    word(i){ if(!ac) return; const c=on?chordAt(((this.beat()-base)%song.beats+song.beats)%song.beats):CH.I, k=i%7; bell(song.root+12+c[k%3]+12*Math.floor(k/3),ac.currentTime,.25,.2,out); },
+    word(i,up=0){ if(!ac) return; const c=on?chordAt(((this.beat()-base)%song.beats+song.beats)%song.beats):CH.I, k=i%7; bell(song.root+12+c[k%3]+12*Math.floor(k/3),ac.currentTime,.25,.2,out); for(let j=1;j<=Math.min(3,up);j++) bell(song.root+24+c[(k+j)%3],ac.currentTime+j*.035,.2,.045,out); },
+    // A new multiplier: a run up the chord, longer each time.
+    up(n){ if(!ac) return; [0,4,7,12,16,19,24].slice(0,3+n).forEach((x,i)=>bell(song.root+12+x,ac.currentTime+.05+i*.06,.4,.12,out)); },
+    // Still waters: the band drops back so the tune floats, then returns.
+    still(on){ if(!ac) return; back.gain.setTargetAtTime(on?.25:1,ac.currentTime,.25); if(on) [24,19,16,12].forEach((x,i)=>bell(song.root+x,ac.currentTime+i*.11,.9,.07,out)); },
     slip(){ if(!ac) return; const t=ac.currentTime; tone(196,t,.16,.16,out,'triangle'); tone(165,t+.09,.22,.16,out,'triangle'); },
     win(){ if(!ac) return; const t=ac.currentTime; [0,4,7,12,16,19,24].forEach((x,i)=>bell(song.root+x+(i>4?0:0),t+i*.075,.6,.15,out)); }
   };
