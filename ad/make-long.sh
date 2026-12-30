@@ -1,4 +1,5 @@
 # bash make-long.sh <folder> [sound|join] : films the widescreen video, seven scenes (l1 to l7) joined with short fades, into <folder>/planted-long.mp4
+# TALL=1 films it 1080x1920 with the captions above the phone.
 A="$(cd "$(dirname "$0")" && pwd)"; set -e; mkdir -p "$1"; cd "$1"; L="l1 l2 l3 l4 l5 l6 l7"
 sec(){ node -e "console.log(require('fs').readFileSync('$A/shoot.cjs','utf8').match(/\b$1:\{[^}]*sec:([\d.]+)/)[1])"; }
 snd(){ mkdir -p $1; [ -s $1/s.wav ] || { FILM=$1 OUT=$1 node "$A/shoot.cjs" a > $1/sound.log 2>&1; ffmpeg -y -loglevel error -f s16le -ar 48000 -ac 2 -i $1/sound.pcm -t $(sec $1) $1/s.wav; }; }

@@ -6,3 +6,5 @@ There are four films: `main`, `youth`, `church` and `home`. Their lengths, hymns
 `bash make.sh youth <folder>` renders the sound, films every frame at 1080x1920 and encodes `<folder>/planted-youth.mp4`.
 
 **Widescreen film.** `bash make-long.sh <folder>` films seven scenes (`l1` to `l7` in `shoot.cjs` and `film.js`), each with its own hymn, and joins them into `<folder>/planted-long.mp4` at 1920x1080. `stage.html` is the backdrop, phone and captions; the real game runs inside the phone.
+
+**Tall versions.** `TALL=1 bash make-long.sh <folder>` films the same seven scenes at 1080x1920. `TALL=1 bash make.sh short <folder>` films a 58-second cut in one take, short enough to send in an Instagram message.
