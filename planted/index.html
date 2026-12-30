@@ -14,8 +14,11 @@
     <div id="scene"></div>
     <div class="deck">
       <div class="pick"><button id="prev" class="round" aria-label="Previous list">‹</button><div><b id="lname"></b><span id="lcount"></span></div><button id="nextl" class="round" aria-label="Next list">›</button></div>
-      <button id="trail" class="mode coral"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 36h14V24H11V12h26v24" /><circle cx="9" cy="36" r="5"/><circle cx="37" cy="36" r="5"/></svg><span><b>Verse Trail</b><i>Draw a path through the words</i></span></button>
-      <button id="beat" class="mode violet"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 36V12l20-4v24"/><circle cx="12" cy="36" r="5"/><circle cx="32" cy="32" r="5"/></svg><span><b id="rname">Verse Beat</b><i id="rsub">Tap the words as they fall</i></span></button>
+      <div class="modes">
+      <button id="trail" class="mode coral"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 36h14V24H11V12h26v24" /><circle cx="9" cy="36" r="5"/><circle cx="37" cy="36" r="5"/></svg><b>Verse Trail</b><i id="tsub"></i></button>
+      <button id="beat" class="mode violet"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 36V12l20-4v24"/><circle cx="12" cy="36" r="5"/><circle cx="32" cy="32" r="5"/></svg><b>Verse Beat</b><i id="rsub"></i></button>
+      <button id="climb" class="mode teal"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 41h11V30h11V19h10V8M32 14l8-7 7 7"/></svg><b>Chapter Climb</b><i id="csub"></i></button>
+      </div>
       <button id="today" class="plain"></button>
     </div>
   </section>
@@ -28,5 +31,5 @@
   <div id="sheet" hidden></div>
   <canvas id="fx" aria-hidden="true"></canvas>
 </div>
-<script src="verses.js"></script><script src="music.js"></script><script src="game.js"></script>
+<script src="verses.js"></script><script src="chapters.js"></script><script src="music.js"></script><script src="game.js"></script>
 </body></html>
