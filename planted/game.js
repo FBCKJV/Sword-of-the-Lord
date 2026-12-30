@@ -224,14 +224,15 @@ function take(g,c){ if(g.still){ g.still=false; g.set=g.i; cue(''); } c.done=tru
 // The picture is drawn as the summary opens, so it is ready inside the tap: phones refuse a share that comes late.
 const LINK='sword.fbckjv.app/planted', loadPic=src=>new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=src; });
 function brag(g,all){ const pct=Math.max(0,Math.floor((1-Math.min(g.i,g.missed.size)/Math.max(1,g.i))*100)), what=all?(g.from===1?`Climbed all of ${g.name}`:`Climbed ${g.name}:${g.from} to the end`):`Reached ${g.name}:${g.verse}`;
-  const title=all?(g.from===1?`${g.name} Complete!`:`${g.name} to the End!`):`Reached ${g.name}:${g.verse}`, sub=`${all&&g.from===1?(g.help===2?'Every verse from memory':'Every verse'):`${num(g.i)} words climbed`} · ${pct+'% flawless'}`;
+  const title=all?(g.from===1?`${g.name} Complete!`:`${g.name} to the End!`):`Reached ${g.name}:${g.verse}`, sub=`${all&&g.from===1&&g.help===2?'From memory · ':''}${pct}% flawless`;
   return { what, pct, title, sub, text:`${what}: ${g.top} word${g.top===1?'':'s'} in a row, ${pct}% flawless! Can you beat it? https://${LINK}` }; }
 // card.jpg is the painted card with an empty middle; only the player's own numbers are written on it.
 async function poster(g,b){ const c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=1080;
   const [bg]=await Promise.all([loadPic('card.jpg'),document.fonts?.load('700 100px Fredoka'),document.fonts?.load('800 40px Nunito')]); x.drawImage(bg,0,0); x.textAlign='center';
   const put=(t,y,size,col,max,font='Fredoka',w=700)=>{ do x.font=`${w} ${size}px ${font}, sans-serif`; while(x.measureText(t).width>max&&(size-=2)>16); x.fillStyle=col; x.fillText(t,540,y); };
-  put(b.title,535,62,'#14617c',600); put(num(g.top),730,214,'#1f7a3d',330); put(`${g.top===1?'word':'words'} in a row · ${num(g.score)} points`,786,38,'#14617c',530,'Fredoka',600); put(b.sub,832,30,'#17324d',480,'Nunito',800);
-  x.font='800 34px Nunito, sans-serif'; const w=x.measureText(LINK).width+64; x.fillStyle='#0b4f60'; x.beginPath(); x.roundRect(540-w/2,984,w,64,32); x.fill(); put(LINK,1028,34,'#fff',900,'Nunito',800);
+  const pill=(t,y,h,size,bg,col,font)=>{ x.font=`800 ${size}px ${font}, sans-serif`; const w=x.measureText(t).width+h; x.fillStyle=bg; x.beginPath(); x.roundRect(540-w/2,y,w,h,h/2); x.fill(); put(t,y+h/2+size*.35,size,col,900,font,font==='Nunito'?800:600); };
+  put(b.title,535,62,'#14617c',600); put(num(g.top),726,214,'#1f7a3d',330); put(g.top===1?'word in a row':'words in a row',780,42,'#14617c',500,'Fredoka',600); pill(b.sub,798,62,b.sub.length>14?29:34,'#ffd23f','#17324d','Fredoka');
+  x.lineWidth=12; x.lineJoin='round'; x.strokeStyle='#0b4f60'; x.font='700 52px Fredoka, sans-serif'; x.strokeText('Can you beat it?',540,956); put('Can you beat it?',956,52,'#fff',900); pill(LINK,986,64,34,'#0b4f60','#fff','Nunito');
   return new Promise(ok=>c.toBlob(ok,'image/jpeg',.9)); }
 async function share(b,pic,btn){ const say=t=>{ btn.lastChild.textContent=t; setTimeout(()=>btn.lastChild.textContent='Share',2200); }, f=pic&&new File([pic],'planted.jpg',{type:'image/jpeg'});
   try{ if(f&&navigator.canShare?.({files:[f]})) return await navigator.share({files:[f],text:b.text}); if(navigator.share) return await navigator.share({text:b.text}); await navigator.clipboard.writeText(b.text); say('Copied!'); }
