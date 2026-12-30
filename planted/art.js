@@ -22,7 +22,7 @@ const Art=(()=>{
 <linearGradient id="h2g" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a6de5c"/><stop offset="1" stop-color="#4fb150"/></linearGradient></defs>
 <rect y="-500" width="400" height="501" fill="#2fa9e6"/><rect width="400" height="260" fill="url(#sk)"/>
 <circle cx="296" cy="106" r="66" fill="#fff6cf" opacity=".32"/><circle cx="296" cy="106" r="49" fill="#fff3b8" opacity=".55"/><circle cx="296" cy="106" r="33" fill="#ffd84d"/>
-<g class="drift">${cloud(122,120,.62)}</g><g class="drift slow">${cloud(334,158,.42,.75)}</g>
+<g class="drift">${cloud(172,132,.5)}</g><g class="drift slow">${cloud(334,158,.42,.75)}</g>
 <path d="M0 206l44-34 30 20 52-46 44 38 30-20 46 34 40-26 50 30 64-34v90H0z" fill="#9fcfe6"/><path d="M126 146l44 38 12-8-20 34zM246 198l40-26 22 13-30 22zM44 172l30 20-8 14z" fill="#c4e4ee"/>
 <path d="M0 218q60-34 132-12t140-12 128 6v90H0z" fill="#a5d98b"/><path d="M272 194q70-10 128 6v16q-70-16-128-22z" fill="#c9ea9d"/>
 ${cypress(66,214,.62)}${cypress(80,212,.8)}${cypress(95,211,.54)}${cypress(330,205,.7)}${cypress(343,206,.5)}
